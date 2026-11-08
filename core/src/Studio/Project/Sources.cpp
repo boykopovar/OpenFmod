@@ -3,12 +3,27 @@
 namespace OpenFmod::Studio {
 SourceLibrary::SourceLibrary(const Library& library)
     : library(library), registry(std::make_shared<Sound::Vorbis::SetupRegistry>()) {}
+void SourceLibrary::SetPcmCache(std::shared_ptr<IPcmCache> cache) {
+    if (!decoded.empty()) throw FormatError("Cannot change PCM cache after decoding");
+    this->cache = std::move(cache);
+}
 std::shared_ptr<const Audio::PcmData> SourceLibrary::prepareDecoded(const Bank::Guid& wave, std::shared_ptr<const Sound::Sample> sample) {
     auto found = decoded.find(wave);
     if (found == decoded.end()) {
-        auto data = std::make_shared<Audio::PcmData>();
-        data->Layout = {sample->Rate, sample->Channels, sample->Frames};
-        data->Samples = Sound::Vorbis::Decode(*sample, *registry);
+        const Audio::Format format{sample->Rate, sample->Channels, sample->Frames};
+        if (!format.Rate || !format.Channels || !format.Frames) throw FormatError("Invalid PCM source format");
+        auto data = cache ? cache->Read(wave, format) : nullptr;
+        if (!data) {
+            auto fresh = std::make_shared<Audio::PcmData>();
+            fresh->Layout = format;
+            fresh->Samples = Sound::Vorbis::Decode(*sample, *registry);
+            if (cache) cache->Write(wave, *fresh);
+            data = std::move(fresh);
+        }
+        if (data->Layout.Rate != format.Rate || data->Layout.Channels != format.Channels || data->Layout.Frames != format.Frames
+            || data->Samples.size() / format.Channels != format.Frames || data->Samples.size() % format.Channels != 0) {
+            throw FormatError("PCM cache returned an incompatible sample");
+        }
         found = decoded.emplace(wave, Decoded{std::move(sample), std::move(data)}).first;
     }
     return found->second.Pcm;
