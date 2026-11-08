@@ -84,4 +84,43 @@ std::array<float, 4> PannerMatrix(const PannerSettings& settings) {
     }
     return result;
 }
+std::array<float, 2> MonoPannerMatrix(const PannerSettings& settings) {
+    validate(settings);
+    if (settings.Mode != 2) {
+        const auto stereo = PannerMatrix(settings);
+        return {(stereo[0] + stereo[2]) * 0.70710677f, (stereo[1] + stereo[3]) * 0.70710677f};
+    }
+    const Speakers speakers(settings.Layout);
+    const auto channels = speakers.GetChannels();
+    std::vector<float> matrix(channels);
+    if (settings.SpatialBlend < 1) add(matrix, speakers.Project(settings.Direction, settings.Extent), 1 - settings.SpatialBlend);
+    if (settings.SpatialBlend > 0) {
+        auto listeners = settings.Listeners;
+        std::stable_sort(listeners.begin(), listeners.end(), [](const auto& first, const auto& second) { return first.Distance < second.Distance; });
+        std::vector<float> spatial(channels);
+        float weight = 0, attenuation = 0;
+        for (const auto& listener : listeners) {
+            const auto gain = DistanceAttenuation(settings.Attenuation, listener.Distance, settings.MinimumDistance, settings.MaximumDistance);
+            const auto extent = AngularExtent(settings.ExtentControl, listener.HorizontalDistance, settings.MinimumDistance, settings.SoundSize, settings.MinimumExtent);
+            const auto contribution = listeners.size() == 1 ? 1 : listener.Weight;
+            const auto used = std::min(1 - weight, contribution);
+            attenuation += gain * used;
+            weight += used;
+            add(spatial, speakers.Project(listener.Direction, extent), contribution * gain);
+        }
+        float gain = settings.SpatialBlend;
+        if (listeners.size() > 1) {
+            float power = 0;
+            for (const auto value : spatial) power += value * value;
+            gain *= power > 0 ? attenuation / std::sqrt(power) : 0;
+        }
+        add(matrix, spatial, gain);
+    }
+    if (channels >= 6 && settings.LowFrequencyUpmix) matrix[3] = settings.LowFrequencyDecibels <= -80 ? 0 : std::pow(10.0f, settings.LowFrequencyDecibels * 0.05f);
+    const auto downmix = speakers.StereoDownmix();
+    std::array<float, 2> result{};
+    for (std::size_t output = 0; output < 2; ++output) for (std::size_t channel = 0; channel < channels; ++channel) result[output] += matrix[channel] * downmix[output * channels + channel];
+    return result;
+}
+
 }

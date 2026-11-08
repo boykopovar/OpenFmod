@@ -37,16 +37,20 @@ struct PannerSettings {
     std::vector<SpatialListener> Listeners{SpatialListener{}};
 };
 std::array<float, 4> PannerMatrix(const PannerSettings& settings);
+std::array<float, 2> MonoPannerMatrix(const PannerSettings& settings);
 class Panner final : public IAudioProcessor {
 public:
     explicit Panner(const PannerSettings& settings);
     void Configure(const PannerSettings& settings, std::uint32_t rampFrames = 64);
     void Process(float* stereo, std::size_t frames) override;
+    void ProcessMono(const float* input, float* stereo, std::size_t frames);
 private:
     std::array<float, 4> matrix;
     std::array<float, 4> target;
     std::array<float, 4> increment{};
     std::uint32_t remaining{};
+    std::array<float, 2> monoMatrix, monoTarget, monoIncrement{};
+    std::uint32_t monoRemaining{};
 };
 }
 #endif

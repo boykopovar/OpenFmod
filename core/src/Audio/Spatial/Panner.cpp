@@ -2,10 +2,14 @@
 #include "OpenFmod/Binary/Reader.hpp"
 #include <limits>
 namespace OpenFmod::Audio {
-Panner::Panner(const PannerSettings& settings) : matrix(PannerMatrix(settings)), target(matrix) {}
+Panner::Panner(const PannerSettings& settings) : matrix(PannerMatrix(settings)), target(matrix), monoMatrix(MonoPannerMatrix(settings)), monoTarget(monoMatrix) {}
 void Panner::Configure(const PannerSettings& settings, std::uint32_t rampFrames) {
     target = PannerMatrix(settings);
     remaining = rampFrames;
+    monoTarget = MonoPannerMatrix(settings);
+    monoRemaining = rampFrames;
+    if (!monoRemaining) monoMatrix = monoTarget;
+    else for (std::size_t index = 0; index < 2; ++index) monoIncrement[index] = (monoTarget[index] - monoMatrix[index]) / monoRemaining;
     if (!remaining) matrix = target;
     else for (std::size_t index = 0; index < 4; ++index) increment[index] = (target[index] - matrix[index]) / remaining;
 }
@@ -22,4 +26,16 @@ void Panner::Process(float* stereo, std::size_t frames) {
         }
     }
 }
+void Panner::ProcessMono(const float* input, float* stereo, std::size_t frames) {
+    if ((frames && (!input || !stereo || input == stereo)) || frames > std::numeric_limits<std::size_t>::max() / 2) throw FormatError("Invalid mono panner buffer");
+    for (std::size_t frame = 0; frame < frames; ++frame) {
+        stereo[frame * 2] = input[frame] * monoMatrix[0];
+        stereo[frame * 2 + 1] = input[frame] * monoMatrix[1];
+        if (monoRemaining) {
+            if (--monoRemaining == 0) monoMatrix = monoTarget;
+            else for (std::size_t index = 0; index < 2; ++index) monoMatrix[index] += monoIncrement[index];
+        }
+    }
+}
+
 }

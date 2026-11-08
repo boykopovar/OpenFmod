@@ -77,4 +77,22 @@ void CheckSpatial() {
         || AngularExtent(ExtentMode::User, 100, 1, 2, 60) != 60) {
         throw std::runtime_error("Incorrect spatial source extent");
     }
+    settings = PannerSettings{};
+    settings.Mode = 2;
+    settings.SpatialBlend = 1;
+    settings.Listeners[0].Direction = -90;
+    settings.Listeners[0].Distance = settings.Listeners[0].HorizontalDistance = 1;
+    settings.ExtentControl = ExtentMode::Off;
+    Panner monoWhole(settings), monoPartitioned(settings);
+    std::vector<float> mono(128, 0.25f), monoFirst(256), monoSecond(256);
+    settings.Listeners[0].Direction = 90;
+    monoWhole.Configure(settings, 64);
+    monoPartitioned.Configure(settings, 64);
+    monoWhole.ProcessMono(mono.data(), monoFirst.data(), 128);
+    monoPartitioned.ProcessMono(mono.data(), monoSecond.data(), 23);
+    monoPartitioned.ProcessMono(mono.data() + 23, monoSecond.data() + 46, 105);
+    if (monoFirst != monoSecond) throw std::runtime_error("Mono panning ramp depends on block partitioning");
+    const auto monoGain = MonoPannerMatrix(settings);
+    if (std::abs(monoFirst.back() - monoGain[1] * 0.25f) > 0.000001f) throw std::runtime_error("Mono panning did not reach the target direction");
+
 }
