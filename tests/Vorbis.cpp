@@ -8,6 +8,17 @@
 #include <future>
 #include <stdexcept>
 namespace {
+class HeaderCache final : public OpenFmod::Sound::Vorbis::ISetupCache {
+public:
+    std::shared_ptr<const OpenFmod::Sound::Vorbis::Headers> Value;
+    unsigned Reads = 0;
+    unsigned Writes = 0;
+    std::shared_ptr<const OpenFmod::Sound::Vorbis::Headers> Read(std::uint32_t, std::uint32_t, std::uint32_t) override { ++Reads; return Value; }
+    void Write(std::uint32_t, std::uint32_t, std::uint32_t, const OpenFmod::Sound::Vorbis::Headers& headers) override {
+        ++Writes;
+        Value = std::make_shared<OpenFmod::Sound::Vorbis::Headers>(headers);
+    }
+};
 void checkSignal(int channels, float quality) {
     using namespace OpenFmod;
     Sound::Vorbis::State encoder;
@@ -50,7 +61,25 @@ void checkSignal(int channels, float quality) {
     }
     sample.Data = bytes;
     Sound::Vorbis::SetupRegistry registry;
+    auto cache = std::make_shared<HeaderCache>();
+    registry.SetCache(cache);
     const auto decoded = Sound::Vorbis::Decode(sample, registry);
+    if (cache->Reads != 1 || cache->Writes != 1) throw std::runtime_error("Vorbis headers were not cached");
+    Sound::Vorbis::SetupRegistry restored;
+    restored.SetCache(cache);
+    if (Sound::Vorbis::Decode(sample, restored) != decoded || cache->Reads != 2 || cache->Writes != 1) {
+        throw std::runtime_error("Cached Vorbis headers changed decoding");
+    }
+    auto invalid = std::make_shared<Sound::Vorbis::Headers>(*cache->Value);
+    invalid->Packets[2].back() ^= 1;
+    cache->Value = invalid;
+    Sound::Vorbis::SetupRegistry corrupted;
+    corrupted.SetCache(cache);
+    bool cacheRejected = false;
+    try { corrupted.Prepare(sample.Rate, sample.Channels, *sample.VorbisSetup); }
+    catch (const FormatError&) { cacheRejected = true; }
+    if (!cacheRejected) throw std::runtime_error("Corrupted Vorbis cache accepted");
+
     if (decoded.size() != sample.Frames * sample.Channels) throw std::runtime_error("Wrong decoded signal length");
     double error = 0;
     for (std::size_t frame = 0; frame < decoded.size(); ++frame) {

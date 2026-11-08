@@ -8,6 +8,7 @@ namespace OpenFmod::Studio {
 class SourceLibrary {
 public:
     explicit SourceLibrary(const Library& library);
+    void SetVorbisSetupCache(std::shared_ptr<Sound::Vorbis::ISetupCache> cache);
     void SetPcmCache(std::shared_ptr<IPcmCache> cache);
     void Prepare(const Bank::Guid& wave, bool decodeCompressed = false);
     std::unique_ptr<Audio::IAudioSource> Create(const Bank::Guid& wave);

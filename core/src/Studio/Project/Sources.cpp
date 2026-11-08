@@ -3,6 +3,7 @@
 namespace OpenFmod::Studio {
 SourceLibrary::SourceLibrary(const Library& library)
     : library(library), registry(std::make_shared<Sound::Vorbis::SetupRegistry>()) {}
+void SourceLibrary::SetVorbisSetupCache(std::shared_ptr<Sound::Vorbis::ISetupCache> cache) { registry->SetCache(std::move(cache)); }
 void SourceLibrary::SetPcmCache(std::shared_ptr<IPcmCache> cache) {
     if (!decoded.empty()) throw FormatError("Cannot change PCM cache after decoding");
     this->cache = std::move(cache);

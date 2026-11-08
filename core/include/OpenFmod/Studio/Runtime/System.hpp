@@ -2,6 +2,7 @@
 #define OPENFMOD_STUDIO_RUNTIME_SYSTEM_HPP
 #include "OpenFmod/Studio/Playback/Sound.hpp"
 #include <memory>
+#include "OpenFmod/Sound/Vorbis/ISetupCache.hpp"
 #include "OpenFmod/Studio/Project/IPcmCache.hpp"
 namespace OpenFmod::Studio {
 class EventInstance;
@@ -13,6 +14,7 @@ public:
     System(const System&) = delete;
     System& operator=(const System&) = delete;
     Bank::Guid LoadBank(std::string bytes);
+    void SetVorbisSetupCache(std::shared_ptr<Sound::Vorbis::ISetupCache> cache);
     void SetPcmCache(std::shared_ptr<IPcmCache> cache);
     void PrepareBank(const Bank::Guid& bank, bool decodeCompressed = false);
     void UnloadBank(const Bank::Guid& bank);

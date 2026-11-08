@@ -1,5 +1,7 @@
 #ifndef OPENFMOD_SOUND_VORBIS_SETUP_HPP
 #define OPENFMOD_SOUND_VORBIS_SETUP_HPP
+#include "OpenFmod/Sound/Vorbis/ISetupCache.hpp"
+#include <set>
 #include <array>
 #include <cstdint>
 #include <map>
@@ -13,9 +15,13 @@ struct Headers {
 class DecoderSetup;
 class SetupRegistry {
 public:
+    void SetCache(std::shared_ptr<ISetupCache> cache);
     std::shared_ptr<const Headers> Resolve(std::uint32_t rate, std::uint32_t channels, std::uint32_t checksum);
     std::shared_ptr<const DecoderSetup> Prepare(std::uint32_t rate, std::uint32_t channels, std::uint32_t checksum);
 private:
+    std::shared_ptr<ISetupCache> cache;
+    std::set<std::array<std::uint32_t, 3>> published;
+    std::shared_ptr<const Headers> publish(const std::array<std::uint32_t, 3>& key, std::shared_ptr<const Headers> value);
     std::mutex mutex;
     std::map<std::array<std::uint32_t, 3>, std::shared_ptr<const Headers>> headers;
     std::map<std::array<std::uint32_t, 2>, int> positions;

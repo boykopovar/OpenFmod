@@ -9,6 +9,7 @@ Bank::Guid System::LoadBank(std::string bytes) {
     context->Buses.Refresh();
     return bank;
 }
+void System::SetVorbisSetupCache(std::shared_ptr<Sound::Vorbis::ISetupCache> cache) { context->Sources.SetVorbisSetupCache(std::move(cache)); }
 void System::SetPcmCache(std::shared_ptr<IPcmCache> cache) { context->Sources.SetPcmCache(std::move(cache)); }
 void System::PrepareBank(const Bank::Guid& bank, bool decodeCompressed) {
     for (const auto& wave : context->Resources.GetProject(bank)->Sources.Waves) context->Sources.Prepare(wave.first, decodeCompressed);

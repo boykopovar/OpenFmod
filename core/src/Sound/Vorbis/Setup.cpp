@@ -27,6 +27,15 @@ std::shared_ptr<Headers> generate(std::uint32_t rate, std::uint32_t channels, in
     return result;
 }
 }
+void SetupRegistry::SetCache(std::shared_ptr<ISetupCache> cache) {
+    const std::lock_guard lock(mutex);
+    if (!headers.empty()) throw FormatError("Cannot change Vorbis cache after preparation");
+    this->cache = std::move(cache);
+}
+std::shared_ptr<const Headers> SetupRegistry::publish(const std::array<std::uint32_t, 3>& key, std::shared_ptr<const Headers> value) {
+    if (cache && published.insert(key).second) cache->Write(key[0], key[1], key[2], *value);
+    return value;
+}
 std::shared_ptr<const Headers> SetupRegistry::Resolve(std::uint32_t rate, std::uint32_t channels, std::uint32_t expected) {
     if (!rate || rate > static_cast<std::uint32_t>(std::numeric_limits<long>::max()) || !channels || channels > 255) {
         throw FormatError("Invalid Vorbis sample rate or channel count");
@@ -34,7 +43,21 @@ std::shared_ptr<const Headers> SetupRegistry::Resolve(std::uint32_t rate, std::u
     const std::array<std::uint32_t, 3> key{rate, channels, expected};
     std::lock_guard<std::mutex> lock(mutex);
     const auto found = headers.find(key);
-    if (found != headers.end()) return found->second;
+    if (found != headers.end()) return publish(key, found->second);
+    if (cache) {
+        if (auto stored = cache->Read(rate, channels, expected)) {
+            const auto& identification = stored->Packets[0];
+            const auto& setup = stored->Packets[2];
+            if (identification.size() < 16 || identification[11] != channels
+                || (std::uint32_t(identification[12]) | (std::uint32_t(identification[13]) << 8)
+                    | (std::uint32_t(identification[14]) << 16) | (std::uint32_t(identification[15]) << 24)) != rate
+                || Binary::Crc32({reinterpret_cast<const char*>(setup.data()), setup.size()}) != expected) {
+                throw FormatError("Incompatible cached Vorbis headers");
+            }
+            published.insert(key);
+            return headers.emplace(key, std::move(stored)).first->second;
+        }
+    }
     auto& position = positions[{rate, channels}];
     const int modes = channels > 1 ? 2 : 1;
     while (position < 111 * modes) {
@@ -43,7 +66,7 @@ std::shared_ptr<const Headers> SetupRegistry::Resolve(std::uint32_t rate, std::u
         const auto actual = Binary::Crc32({reinterpret_cast<const char*>(packet.data()), packet.size()});
         const auto inserted = headers.emplace(std::array<std::uint32_t, 3>{rate, channels, actual}, std::move(candidate));
         ++position;
-        if (actual == expected) return inserted.first->second;
+        if (actual == expected) return publish(key, inserted.first->second);
     }
     throw FormatError("Unknown Vorbis setup checksum: " + std::to_string(expected));
 }
