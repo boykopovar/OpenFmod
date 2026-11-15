@@ -13,13 +13,18 @@ bool RuntimeContext::Admit(EventInstance& event) {
     const auto previous = lastStarts.find(model.Id);
     if (previous != lastStarts.end() && tick - previous->second < static_cast<std::uint64_t>(cooldown)) return false;
     if (model.Stealing != StealingMode::Virtualize) {
-        std::vector<std::shared_ptr<EventInstance>> active;
-        for (const auto& entry : Events) if (auto instance = entry.lock(); instance && instance->IsPlaying() && instance->GetId() == model.Id) active.push_back(std::move(instance));
-        if (active.size() >= model.MaximumInstances) {
-            if (!model.MaximumInstances || model.Stealing == StealingMode::Reject) return false;
+        if (!model.MaximumInstances) return false;
+        const auto matches = [&](const auto& instance) { return instance && instance->IsPlaying() && instance->GetId() == model.Id; };
+        std::size_t activeCount = 0;
+        for (const auto& entry : Events) if (matches(entry.lock())) ++activeCount;
+        if (activeCount >= model.MaximumInstances) {
+            if (model.Stealing == StealingMode::Reject) return false;
             if (model.Stealing != StealingMode::Oldest) throw FormatError("Event stealing requires evaluated spatial audibility");
+            std::vector<std::shared_ptr<EventInstance>> active;
+            active.reserve(activeCount);
+            for (const auto& entry : Events) if (auto instance = entry.lock(); matches(instance)) active.push_back(std::move(instance));
             std::sort(active.begin(), active.end(), [](const auto& first, const auto& second) { return first->state->LaunchOrder < second->state->LaunchOrder; });
-            const auto count = active.size() - model.MaximumInstances + 1;
+            const auto count = active.size() >= model.MaximumInstances ? active.size() - model.MaximumInstances + 1 : 0;
             for (std::size_t index = 0; index < count; ++index) active[index]->Stop(true);
         }
     }
