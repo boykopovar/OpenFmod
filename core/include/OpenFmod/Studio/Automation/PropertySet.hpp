@@ -1,6 +1,7 @@
 #ifndef OPENFMOD_STUDIO_AUTOMATION_PROPERTYSET_HPP
 #define OPENFMOD_STUDIO_AUTOMATION_PROPERTYSET_HPP
 #include "OpenFmod/Studio/Automation/Instance.hpp"
+#include <optional>
 namespace OpenFmod::Studio {
 class PropertySet {
 public:
@@ -14,10 +15,14 @@ public:
     void ProcessAudio(std::uint32_t property, const Bank::Guid& modulator, const float* samples, std::size_t count, double milliseconds);
 private:
     PropertyInstance& requireInstance(std::uint32_t property);
-    std::map<std::uint32_t, float> base;
-    std::map<std::uint32_t, float> values;
-    std::map<std::uint32_t, PropertyInstance> instances;
+    struct Entry {
+        float Base;
+        float Value;
+        std::optional<PropertyInstance> Instance;
+    };
+    std::map<std::uint32_t, Entry> entries;
     bool baseChanged{};
+    bool automated{};
 };
 }
 #endif

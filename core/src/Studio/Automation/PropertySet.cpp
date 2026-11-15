@@ -2,53 +2,56 @@
 #include <algorithm>
 #include <cmath>
 namespace OpenFmod::Studio {
-PropertySet::PropertySet(const Library& library, std::map<std::uint32_t, float> base, const std::map<std::uint32_t, Property>& properties, const AutomationBindings& bindings, const std::function<float()>& random)
-    : base(std::move(base)), values(this->base) {
-    for (const auto& [id, value] : this->base) {
+PropertySet::PropertySet(const Library& library, std::map<std::uint32_t, float> base, const std::map<std::uint32_t, Property>& properties, const AutomationBindings& bindings, const std::function<float()>& random) {
+    for (const auto& [id, value] : base) {
         if (!std::isfinite(value)) throw FormatError("Nonfinite base property");
-        static_cast<void>(id);
+        entries.emplace(id, Entry{value, value, {}});
     }
     for (const auto& [id, property] : properties) {
-        if (id != property.Id || !this->base.count(id)) throw FormatError("Missing base value for automated property");
-        instances.try_emplace(id, library, property, bindings, random);
+        const auto found = entries.find(id);
+        if (id != property.Id || found == entries.end()) throw FormatError("Missing base value for automated property");
+        found->second.Instance.emplace(library, property, bindings, random);
     }
+    automated = !properties.empty();
 }
 void PropertySet::Update(const AutomationInput& input, double milliseconds) {
     if (baseChanged) {
-        for (const auto& [id, value] : base) if (!instances.count(id)) values.at(id) = value;
+        for (auto& [id, entry] : entries) if (!entry.Instance) entry.Value = entry.Base;
         baseChanged = false;
     }
-    for (auto& [id, instance] : instances) {
-        const auto result = instance.Evaluate(base.at(id), input, milliseconds);
+    if (!automated) return;
+    for (auto& [id, entry] : entries) if (entry.Instance) {
+        const auto result = entry.Instance->Evaluate(entry.Base, input, milliseconds);
         if (!std::isfinite(result)) throw FormatError("Nonfinite automated property");
-        values.at(id) = result;
+        entry.Value = result;
     }
 }
 float PropertySet::Get(std::uint32_t id) const {
-    const auto found = values.find(id);
-    if (found == values.end()) throw FormatError("Unknown playback property");
-    return found->second;
+    const auto found = entries.find(id);
+    if (found == entries.end()) throw FormatError("Unknown playback property");
+    return found->second.Value;
 }
 void PropertySet::SetBase(std::uint32_t id, float value) {
     if (!std::isfinite(value)) throw FormatError("Nonfinite base property");
-    const auto found = base.find(id);
-    if (found == base.end()) throw FormatError("Unknown playback property");
-    baseChanged = baseChanged || found->second != value;
-    found->second = value;
+    const auto found = entries.find(id);
+    if (found == entries.end()) throw FormatError("Unknown playback property");
+    auto& entry = found->second;
+    baseChanged = baseChanged || (!entry.Instance && entry.Base != value);
+    entry.Base = value;
 }
 void PropertySet::Release(double milliseconds) {
-    for (auto& [id, instance] : instances) {
-        instance.Release(milliseconds);
-        static_cast<void>(id);
-    }
+    if (automated) for (auto& [id, entry] : entries) if (entry.Instance) entry.Instance->Release(milliseconds);
 }
 bool PropertySet::IsFinished(double milliseconds) const {
-    return std::all_of(instances.begin(), instances.end(), [milliseconds](const auto& entry) { return entry.second.IsFinished(milliseconds); });
+    return !automated || std::all_of(entries.begin(), entries.end(), [milliseconds](const auto& item) {
+        const auto& instance = item.second.Instance;
+        return !instance || instance->IsFinished(milliseconds);
+    });
 }
 PropertyInstance& PropertySet::requireInstance(std::uint32_t property) {
-    const auto found = instances.find(property);
-    if (found == instances.end()) throw FormatError("Unknown automated property audio input");
-    return found->second;
+    const auto found = entries.find(property);
+    if (found == entries.end() || !found->second.Instance) throw FormatError("Unknown automated property audio input");
+    return *found->second.Instance;
 }
 void PropertySet::ProcessAudio(std::uint32_t property, const Bank::Guid& modulator, const float* samples, std::size_t count, double milliseconds) {
     requireInstance(property).ProcessAudio(modulator, samples, count, milliseconds);
