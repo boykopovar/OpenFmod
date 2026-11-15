@@ -41,7 +41,7 @@ void EventInstruments::end(const TimelineTrigger& key, bool cutOff, std::uint64_
         }
     }
 }
-void EventInstruments::Update(const AutomationInput& input, std::uint64_t tick) {
+bool EventInstruments::Update(const AutomationInput& input, std::uint64_t tick) {
     checkTime(tick);
     if (!stopping) for (auto& [key, trigger] : triggers) {
         const bool enabled = trigger.Model->Settings.Trigger.Evaluate(input.Parameters, input.Stopping);
@@ -61,6 +61,7 @@ void EventInstruments::Update(const AutomationInput& input, std::uint64_t tick) 
         if (!it->Playback->IsPlaying()) it = instances.erase(it);
         else ++it;
     }
+    return !instances.empty();
 }
 void EventInstruments::Stop(bool immediate, std::uint64_t tick) {
     checkTime(tick);

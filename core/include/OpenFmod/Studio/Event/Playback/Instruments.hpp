@@ -15,7 +15,7 @@ public:
     EventInstruments(const Library& library, const AutomationBindings& bindings, InstrumentFactory& factory, std::function<float()> random, InstrumentQuantizer quantize, InstrumentFrameProvider frames = {});
     void Activate(const TimelineTrigger& key, const Bank::Guid& instrument, std::uint32_t offset, const AutomationInput& input, std::uint64_t tick);
     void Deactivate(const TimelineTrigger& key, std::uint64_t tick);
-    void Update(const AutomationInput& input, std::uint64_t tick);
+    bool Update(const AutomationInput& input, std::uint64_t tick);
     void Stop(bool immediate, std::uint64_t tick);
     bool IsPlaying() const;
     std::optional<std::uint64_t> NextStart() const;
