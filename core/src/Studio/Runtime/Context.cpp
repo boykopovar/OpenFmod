@@ -21,6 +21,7 @@ void RuntimeContext::Render(float* stereo, std::size_t frames) {
     if (rendering || (frames && !stereo) || frames > std::numeric_limits<std::size_t>::max() / 2) throw FormatError("Invalid or recursive system render");
     rendering = true;
     try {
+        std::vector<SnapshotLayer> snapshots;
         std::size_t frame = 0;
         while (frame < frames) {
             const auto block = std::min<std::size_t>(64, frames - frame);
@@ -47,7 +48,7 @@ void RuntimeContext::Render(float* stereo, std::size_t frames) {
                     Commands.clear();
                     for (auto& command : commands) command();
                 }
-                std::vector<SnapshotLayer> snapshots;
+                snapshots.clear();
                 auto count = remaining;
                 for (const auto& entry : Events) if (auto event = entry.lock(); event && event->IsPlaying()) {
                     if (const auto next = event->state->NextBoundary()) {
