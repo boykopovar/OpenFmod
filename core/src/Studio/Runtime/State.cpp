@@ -1,5 +1,4 @@
 #include "OpenFmod/Studio/Runtime/State.hpp"
-#include "OpenFmod/Studio/Timeline/Playback/Bounds.hpp"
 #include <cmath>
 #include <limits>
 namespace OpenFmod::Studio {
@@ -16,7 +15,7 @@ EventState::EventState(std::shared_ptr<RuntimeContext> context, const Bank::Guid
     if (definition.MasterBus != Bank::Guid{}) Routing = std::make_shared<EventRouting>(Context->Buses, definition, std::move(parent), input);
     if (definition.Timeline != Bank::Guid{}) {
         Timeline = Context->Resources.Retain<TimelineResource>(definition.Timeline);
-        duration = TimelineDuration(*Timeline);
+        duration = Context->GetTimelineDuration(definition.Timeline, *Timeline);
     }
     Oneshot = Context->IsOneshot(event);
     Factory = std::make_unique<InstrumentFactory>(Context->Resources, Context->Sources, Bindings, Playlists,

@@ -25,6 +25,7 @@ public:
     void Render(float* stereo, std::size_t frames, RenderProfile* profile);
     float Random();
     bool IsOneshot(const Bank::Guid& event);
+    std::uint32_t GetTimelineDuration(const Bank::Guid& id, const TimelineResource& timeline);
     Library Resources;
     SourceLibrary Sources;
     BusGraph Buses;
@@ -38,7 +39,9 @@ public:
 private:
     std::mt19937 generator;
     std::map<Bank::Guid, bool> oneshotEvents;
-    std::uint64_t oneshotRevision{};
+    std::map<Bank::Guid, std::uint32_t> timelineDurations;
+    std::uint64_t inspectionRevision{};
+    void refreshInspectionCache();
     std::vector<std::shared_ptr<EventInstance>> retained;
     std::map<Bank::Guid, std::uint64_t> lastStarts;
     std::uint64_t launchSequence{};

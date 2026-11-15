@@ -1,6 +1,7 @@
 #include "OpenFmod/Studio/Runtime/State.hpp"
 #include "OpenFmod/Studio/Runtime/System.hpp"
 #include "OpenFmod/Studio/Event/Inspection.hpp"
+#include "OpenFmod/Studio/Timeline/Playback/Bounds.hpp"
 #include <algorithm>
 #include <chrono>
 #include <limits>
@@ -8,14 +9,22 @@ namespace OpenFmod::Studio {
 RuntimeContext::RuntimeContext(std::uint32_t sampleRate, std::uint32_t seed)
     : Sources(Resources), Buses(Resources, sampleRate), Globals(Resources), Playlists(Resources), Clock(sampleRate), SampleRate(sampleRate), generator(seed) {}
 float RuntimeContext::Random() { return std::generate_canonical<float, 24>(generator); }
-bool RuntimeContext::IsOneshot(const Bank::Guid& event) {
+void RuntimeContext::refreshInspectionCache() {
     const auto revision = Resources.GetRevision();
-    if (oneshotRevision != revision) {
-        oneshotEvents.clear();
-        oneshotRevision = revision;
-    }
+    if (inspectionRevision == revision) return;
+    oneshotEvents.clear();
+    timelineDurations.clear();
+    inspectionRevision = revision;
+}
+bool RuntimeContext::IsOneshot(const Bank::Guid& event) {
+    refreshInspectionCache();
     if (const auto found = oneshotEvents.find(event); found != oneshotEvents.end()) return found->second;
     return oneshotEvents.emplace(event, IsEventOneshot(Resources, event)).first->second;
+}
+std::uint32_t RuntimeContext::GetTimelineDuration(const Bank::Guid& id, const TimelineResource& timeline) {
+    refreshInspectionCache();
+    if (const auto found = timelineDurations.find(id); found != timelineDurations.end()) return found->second;
+    return timelineDurations.emplace(id, TimelineDuration(timeline)).first->second;
 }
 std::shared_ptr<EventInstance> RuntimeContext::Create(const Bank::Guid& event, std::shared_ptr<EventRouting> parent, std::optional<Bank::Guid> input) {
     auto result = std::shared_ptr<EventInstance>(new EventInstance(shared_from_this(), event, std::move(parent), input));
