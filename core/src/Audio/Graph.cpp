@@ -25,7 +25,7 @@ struct Graph::Bus {
     std::vector<Processor> after;
 };
 Graph::Graph(std::uint32_t sampleRate) : sampleRate(sampleRate) {
-    buses.emplace(0, std::make_unique<Bus>(sampleRate, 0, nullptr, SpeakerMode::Stereo));
+    order.push_back(buses.emplace(0, std::make_unique<Bus>(sampleRate, 0, nullptr, SpeakerMode::Stereo)).first->second.get());
 }
 Graph::~Graph() = default;
 Graph::Bus& Graph::requireBus(std::uint64_t id) {
@@ -37,15 +37,14 @@ std::uint64_t Graph::AddBus(std::uint64_t parent, SpeakerMode layout) {
     auto& parentBus = requireBus(parent);
     if (!nextId) throw FormatError("Audio bus identifier overflow");
     const auto id = nextId++;
-    buses.emplace(id, std::make_unique<Bus>(sampleRate, parent, &parentBus, layout));
-    auto& node = requireBus(id);
+    auto& node = *buses.emplace(id, std::make_unique<Bus>(sampleRate, parent, &parentBus, layout)).first->second;
     node.effectivePitch = parentBus.effectivePitch;
     node.mixer.SetPitch(node.effectivePitch);
-    order.insert(order.begin(), id);
+    order.insert(order.begin(), &node);
     return id;
 }
 void Graph::RemoveBus(std::uint64_t bus) {
-    requireBus(bus);
+    const auto* node = &requireBus(bus);
     if (!bus) throw FormatError("Cannot remove the output bus");
     for (const auto& entry : buses) {
         if (entry.second->parent == bus) throw FormatError("Cannot remove a bus with children");
@@ -53,10 +52,10 @@ void Graph::RemoveBus(std::uint64_t bus) {
     for (const auto& edge : dependencies) {
         if (edge.first == bus || edge.second == bus) throw FormatError("Cannot remove a bus with processing dependencies");
     }
+    order.erase(std::find(order.begin(), order.end(), node));
     buses.erase(bus);
-    order.erase(std::find(order.begin(), order.end(), bus));
 }
-std::vector<std::uint64_t> Graph::resolveOrder(const std::set<std::pair<std::uint64_t, std::uint64_t>>& requested) const {
+std::vector<Graph::Bus*> Graph::resolveOrder(const std::set<std::pair<std::uint64_t, std::uint64_t>>& requested) const {
     auto edges = requested;
     for (const auto& entry : buses) {
         if (entry.first) edges.emplace(entry.first, entry.second->parent);
@@ -66,12 +65,12 @@ std::vector<std::uint64_t> Graph::resolveOrder(const std::set<std::pair<std::uin
     for (const auto& edge : edges) ++waiting.at(edge.second);
     std::set<std::uint64_t, std::greater<std::uint64_t>> ready;
     for (const auto& entry : waiting) if (!entry.second) ready.insert(entry.first);
-    std::vector<std::uint64_t> result;
+    std::vector<Bus*> result;
     result.reserve(buses.size());
     while (!ready.empty()) {
         const auto current = *ready.begin();
         ready.erase(ready.begin());
-        result.push_back(current);
+        result.push_back(buses.at(current).get());
         for (auto edge = edges.lower_bound({current, 0}); edge != edges.end() && edge->first == current; ++edge) {
             if (--waiting.at(edge->second) == 0) ready.insert(edge->second);
         }
@@ -150,8 +149,8 @@ void Graph::Render(float* stereo, std::size_t frames) {
         node.buffer.resize(frames * SpeakerChannels(node.layout));
         node.hasSignal = node.mixer.render(node.buffer.data(), frames);
     }
-    for (const auto id : order) {
-        auto& node = requireBus(id);
+    for (auto* bus : order) {
+        auto& node = *bus;
         if (!node.hasSignal && node.before.empty() && node.after.empty()) continue;
         auto layout = node.layout;
         auto process = [&](const auto& chain) {
@@ -175,7 +174,7 @@ void Graph::Render(float* stereo, std::size_t frames) {
         for (const auto value : node.buffer) {
             if (!std::isfinite(value)) throw FormatError("Nonfinite audio graph output");
         }
-        if (id) {
+        if (node.parentBus) {
             auto& parent = *node.parentBus;
             parent.hasSignal = true;
             if (!node.routing || node.routedLayout != layout) {

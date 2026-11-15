@@ -26,10 +26,10 @@ public:
 private:
     struct Bus;
     Bus& requireBus(std::uint64_t id);
-    std::vector<std::uint64_t> resolveOrder(const std::set<std::pair<std::uint64_t, std::uint64_t>>& dependencies) const;
+    std::vector<Bus*> resolveOrder(const std::set<std::pair<std::uint64_t, std::uint64_t>>& dependencies) const;
     std::map<std::uint64_t, std::unique_ptr<Bus>> buses;
     std::set<std::pair<std::uint64_t, std::uint64_t>> dependencies;
-    std::vector<std::uint64_t> order{0};
+    std::vector<Bus*> order;
     std::uint64_t nextId{1};
     std::uint32_t sampleRate;
 };
