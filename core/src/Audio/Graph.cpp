@@ -7,8 +7,9 @@
 namespace OpenFmod::Audio {
 struct Graph::Bus {
     using Processor = std::variant<std::shared_ptr<IAudioProcessor>, std::shared_ptr<IAudioTransform>>;
-    Bus(std::uint32_t rate, std::uint64_t parent, SpeakerMode layout) : parent(parent), mixer(rate, layout), layout(layout) {}
+    Bus(std::uint32_t rate, std::uint64_t parent, Bus* parentBus, SpeakerMode layout) : parent(parent), parentBus(parentBus), mixer(rate, layout), layout(layout) {}
     std::uint64_t parent;
+    Bus* parentBus;
     Mixer mixer;
     SpeakerMode layout;
     std::optional<MixMatrix> routing;
@@ -17,12 +18,13 @@ struct Graph::Bus {
     float gain{1};
     float pitch{1};
     float effectivePitch{1};
+    float pendingPitch{1};
     std::vector<float> buffer;
     std::vector<Processor> before;
     std::vector<Processor> after;
 };
 Graph::Graph(std::uint32_t sampleRate) : sampleRate(sampleRate) {
-    buses.emplace(0, std::make_unique<Bus>(sampleRate, 0, SpeakerMode::Stereo));
+    buses.emplace(0, std::make_unique<Bus>(sampleRate, 0, nullptr, SpeakerMode::Stereo));
 }
 Graph::~Graph() = default;
 Graph::Bus& Graph::requireBus(std::uint64_t id) {
@@ -31,12 +33,12 @@ Graph::Bus& Graph::requireBus(std::uint64_t id) {
     return *found->second;
 }
 std::uint64_t Graph::AddBus(std::uint64_t parent, SpeakerMode layout) {
-    requireBus(parent);
+    auto& parentBus = requireBus(parent);
     if (!nextId) throw FormatError("Audio bus identifier overflow");
     const auto id = nextId++;
-    buses.emplace(id, std::make_unique<Bus>(sampleRate, parent, layout));
+    buses.emplace(id, std::make_unique<Bus>(sampleRate, parent, &parentBus, layout));
     auto& node = requireBus(id);
-    node.effectivePitch = requireBus(parent).effectivePitch;
+    node.effectivePitch = parentBus.effectivePitch;
     node.mixer.SetPitch(node.effectivePitch);
     order.insert(order.begin(), id);
     return id;
@@ -117,17 +119,18 @@ void Graph::SetPitch(std::uint64_t bus, float pitch) {
     auto& target = requireBus(bus);
     if (!std::isfinite(pitch) || pitch <= 0) throw FormatError("Invalid audio bus pitch");
     if (target.pitch == pitch) return;
-    std::map<std::uint64_t, float> effective;
     for (const auto& [id, node] : buses) {
-        const auto inherited = id ? effective.at(node->parent) : 1;
+        const auto inherited = node->parentBus ? node->parentBus->pendingPitch : 1;
         const auto value = (id == bus ? pitch : node->pitch) * inherited;
         if (!std::isfinite(value) || value <= 0) throw FormatError("Audio bus pitch overflow");
-        effective.emplace(id, value);
+        node->pendingPitch = value;
     }
-    requireBus(bus).pitch = pitch;
-    for (auto& [id, node] : buses) {
-        node->effectivePitch = effective.at(id);
-        node->mixer.SetPitch(node->effectivePitch);
+    target.pitch = pitch;
+    for (auto& entry : buses) {
+        auto& node = *entry.second;
+        if (node.effectivePitch == node.pendingPitch) continue;
+        node.effectivePitch = node.pendingPitch;
+        node.mixer.SetPitch(node.effectivePitch);
     }
 }
 void Graph::Render(float* stereo, std::size_t frames) {
@@ -171,7 +174,7 @@ void Graph::Render(float* stereo, std::size_t frames) {
             if (!std::isfinite(value)) throw FormatError("Nonfinite audio graph output");
         }
         if (id) {
-            auto& parent = requireBus(node.parent);
+            auto& parent = *node.parentBus;
             if (!node.routing || node.routedLayout != layout) {
                 node.routing.emplace(layout, parent.layout);
                 node.routedLayout = layout;
