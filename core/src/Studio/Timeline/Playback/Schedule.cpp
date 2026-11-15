@@ -16,13 +16,13 @@ void TimelineSchedule::schedule(const TimelineSpan& span, const TimelineCursor& 
         const TimelineTrigger key{cursor.Generation, index, timeLocked};
         const bool starts = cursor.Advancing && cursor.Position <= entry.Start && entry.Start < end;
         const bool overlaps = entering && entry.Start <= cursor.Position && cursor.Position < finish;
-        if ((starts || overlaps) && !active.count(key)) {
+        auto found = active.find(key);
+        if ((starts || overlaps) && found == active.end()) {
             const auto position = std::max(cursor.Position, entry.Start);
             TimelineAction action{key, entry.Instrument, position - cursor.Position, timeLocked ? position - entry.Start : 0, cursor.Role, true};
             actions.push_back(action);
-            active.emplace(key, action);
+            found = active.emplace_hint(found, key, action);
         }
-        auto found = active.find(key);
         if (found != active.end()) {
             found->second.Role = cursor.Role;
             if (cursor.Advancing && cursor.Position <= finish && finish <= end) {
