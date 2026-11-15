@@ -37,6 +37,7 @@ private:
         bool Valid{};
     };
     std::array<float, 8> readFrame(std::uint64_t frame);
+    void bufferFrames(std::uint64_t frame);
     double rateStep(float masterPitch) const;
     void advanceLoop();
     std::unique_ptr<IAudioSource> source;

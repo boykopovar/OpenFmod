@@ -80,22 +80,24 @@ std::optional<std::uint64_t> Voice::FramesUntilEnd(float masterPitch) const {
     }
     return settings.DelayFrames + static_cast<std::uint64_t>(frames);
 }
+void Voice::bufferFrames(std::uint64_t frame) {
+    if (buffered && frame >= bufferBegin && frame < bufferBegin + buffered) return;
+    source->Seek(frame);
+    bufferBegin = frame;
+    const auto count = static_cast<std::size_t>(std::min<std::uint64_t>(512, endFrame - frame));
+    buffered = source->Read(buffer.data(), count);
+    if (buffered != count) throw FormatError("Audio source duration does not match its data");
+    for (std::size_t index = 0; index < buffered * format.Channels; ++index) {
+        if (!std::isfinite(buffer[index])) throw FormatError("Nonfinite source sample");
+    }
+    std::fill_n(converted.data(), buffered * outputChannels, 0.0f);
+    matrix->Add(buffer.data(), converted.data(), buffered);
+}
 std::array<float, 8> Voice::readFrame(std::uint64_t frame) {
     for (const auto& cached : recent) {
         if (cached.Valid && cached.Position == frame) return cached.Value;
     }
-    if (!buffered || frame < bufferBegin || frame >= bufferBegin + buffered) {
-        source->Seek(frame);
-        bufferBegin = frame;
-        const auto count = static_cast<std::size_t>(std::min<std::uint64_t>(512, endFrame - frame));
-        buffered = source->Read(buffer.data(), count);
-        if (buffered != count) throw FormatError("Audio source duration does not match its data");
-        for (std::size_t index = 0; index < buffered * format.Channels; ++index) {
-            if (!std::isfinite(buffer[index])) throw FormatError("Nonfinite source sample");
-        }
-        std::fill_n(converted.data(), buffered * outputChannels, 0.0f);
-        matrix->Add(buffer.data(), converted.data(), buffered);
-    }
+    bufferFrames(frame);
     const auto offset = static_cast<std::size_t>(frame - bufferBegin) * outputChannels;
     auto& cached = recent[recentIndex];
     recentIndex = (recentIndex + 1) % recent.size();
@@ -112,6 +114,22 @@ VoiceProgress Voice::Mix(float* stereo, std::size_t frames, float masterGain, fl
     const auto step = rateStep(masterPitch);
     std::size_t output = static_cast<std::size_t>(std::min<std::uint64_t>(settings.DelayFrames, frames));
     settings.DelayFrames -= output;
+    if (step == 1 && !settings.Repeats && !gainRemaining && fadePosition >= settings.FadeInFrames && std::trunc(position) == position) {
+        auto frame = static_cast<std::uint64_t>(position);
+        const auto gain = currentGain * masterGain;
+        while (output < frames && frame < endFrame) {
+            bufferFrames(frame);
+            const auto offset = static_cast<std::size_t>(frame - bufferBegin);
+            const auto count = std::min(frames - output, buffered - offset);
+            const auto* samples = converted.data() + offset * outputChannels;
+            auto* destination = stereo + output * outputChannels;
+            for (std::size_t index = 0; index < count * outputChannels; ++index) destination[index] += samples[index] * gain;
+            output += count;
+            frame += count;
+        }
+        position = static_cast<double>(frame);
+        return {output, settings.DelayFrames != 0 || frame < endFrame};
+    }
     for (; output < frames; ++output) {
         advanceLoop();
         if (position >= endFrame) return {output, false};
@@ -120,12 +138,22 @@ VoiceProgress Voice::Mix(float* stereo, std::size_t frames, float masterGain, fl
         auto next = frame + 1;
         if (settings.Repeats && next == settings.LoopEnd) next = settings.LoopBegin;
         else if (next == endFrame) next = frame;
-        const auto first = readFrame(frame);
-        const auto second = fraction ? readFrame(next) : first;
-        const auto fade = fadePosition < settings.FadeInFrames ? static_cast<float>(fadePosition++) / settings.FadeInFrames : 1;
-        const auto gain = currentGain * masterGain * fade;
-        for (std::size_t channel = 0; channel < outputChannels; ++channel) {
-            stereo[output * outputChannels + channel] += (first[channel] + (second[channel] - first[channel]) * fraction) * gain;
+        const auto mix = [&](const float* first, const float* second) {
+            const auto fade = fadePosition < settings.FadeInFrames ? static_cast<float>(fadePosition++) / settings.FadeInFrames : 1;
+            const auto gain = currentGain * masterGain * fade;
+            for (std::size_t channel = 0; channel < outputChannels; ++channel) {
+                stereo[output * outputChannels + channel] += (first[channel] + (second[channel] - first[channel]) * fraction) * gain;
+            }
+        };
+        const auto bufferEnd = bufferBegin + buffered;
+        if (frame >= bufferBegin && frame < bufferEnd && (!fraction || (next >= bufferBegin && next < bufferEnd))) {
+            const auto* first = converted.data() + static_cast<std::size_t>(frame - bufferBegin) * outputChannels;
+            const auto* second = fraction ? converted.data() + static_cast<std::size_t>(next - bufferBegin) * outputChannels : first;
+            mix(first, second);
+        } else {
+            const auto first = readFrame(frame);
+            const auto second = fraction ? readFrame(next) : first;
+            mix(first.data(), second.data());
         }
         if (gainRemaining) currentGain = --gainRemaining ? currentGain + gainIncrement : settings.Gain;
         position += step;
