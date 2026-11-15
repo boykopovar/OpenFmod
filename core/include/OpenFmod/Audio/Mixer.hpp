@@ -19,6 +19,8 @@ public:
     std::optional<std::uint64_t> PruneAndGetNextEnd();
     void Render(float* stereo, std::size_t frames);
 private:
+    friend class Graph;
+    bool render(float* output, std::size_t frames);
     Voice& requireVoice(std::uint64_t voice);
     mutable std::mutex mutex;
     std::map<std::uint64_t, Voice> voices;

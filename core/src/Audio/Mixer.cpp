@@ -77,10 +77,13 @@ std::optional<std::uint64_t> Mixer::PruneAndGetNextEnd() {
     return result;
 }
 void Mixer::Render(float* stereo, std::size_t frames) {
+    render(stereo, frames);
+}
+bool Mixer::render(float* stereo, std::size_t frames) {
     if (frames > std::numeric_limits<std::size_t>::max() / channels || (frames && !stereo)) throw FormatError("Invalid mixer output buffer");
     std::lock_guard<std::mutex> lock(mutex);
     if (frames) std::fill_n(stereo, frames * channels, 0.0f);
-    if (voices.empty()) return;
+    if (voices.empty()) return false;
     for (auto iterator = voices.begin(); iterator != voices.end();) {
         if (!iterator->second.Mix(stereo, frames, gain, pitch).Playing) iterator = voices.erase(iterator);
         else ++iterator;
@@ -88,5 +91,6 @@ void Mixer::Render(float* stereo, std::size_t frames) {
     for (std::size_t index = 0; index < frames * channels; ++index) {
         if (!std::isfinite(stereo[index])) throw FormatError("Nonfinite mixer output");
     }
+    return true;
 }
 }

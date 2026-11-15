@@ -16,6 +16,7 @@ struct Graph::Bus {
     SpeakerMode routedLayout{SpeakerMode::Stereo};
     std::vector<float> scratch;
     float gain{1};
+    bool hasSignal{};
     float pitch{1};
     float effectivePitch{1};
     float pendingPitch{1};
@@ -147,10 +148,11 @@ void Graph::Render(float* stereo, std::size_t frames) {
     for (auto& entry : buses) {
         auto& node = *entry.second;
         node.buffer.resize(frames * SpeakerChannels(node.layout));
-        node.mixer.Render(node.buffer.data(), frames);
+        node.hasSignal = node.mixer.render(node.buffer.data(), frames);
     }
     for (const auto id : order) {
         auto& node = requireBus(id);
+        if (!node.hasSignal && node.before.empty() && node.after.empty()) continue;
         auto layout = node.layout;
         auto process = [&](const auto& chain) {
             for (const auto& processor : chain) {
@@ -168,13 +170,14 @@ void Graph::Render(float* stereo, std::size_t frames) {
             }
         };
         process(node.before);
-        for (auto& value : node.buffer) value *= node.gain;
+        if (node.gain != 1) for (auto& value : node.buffer) value *= node.gain;
         process(node.after);
         for (const auto value : node.buffer) {
             if (!std::isfinite(value)) throw FormatError("Nonfinite audio graph output");
         }
         if (id) {
             auto& parent = *node.parentBus;
+            parent.hasSignal = true;
             if (!node.routing || node.routedLayout != layout) {
                 node.routing.emplace(layout, parent.layout);
                 node.routedLayout = layout;
