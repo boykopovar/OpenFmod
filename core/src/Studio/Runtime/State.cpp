@@ -1,5 +1,4 @@
 #include "OpenFmod/Studio/Runtime/State.hpp"
-#include "OpenFmod/Studio/Event/Inspection.hpp"
 #include "OpenFmod/Studio/Timeline/Playback/Bounds.hpp"
 #include <cmath>
 #include <limits>
@@ -19,7 +18,7 @@ EventState::EventState(std::shared_ptr<RuntimeContext> context, const Bank::Guid
         Timeline = Context->Resources.Retain<TimelineResource>(definition.Timeline);
         duration = TimelineDuration(*Timeline);
     }
-    Oneshot = IsEventOneshot(Context->Resources, event);
+    Oneshot = Context->IsOneshot(event);
     Factory = std::make_unique<InstrumentFactory>(Context->Resources, Context->Sources, Bindings, Playlists,
         [this] { return Context->Random(); }, Context->SampleRate,
         [this](const auto& bus) -> Audio::Mixer& {

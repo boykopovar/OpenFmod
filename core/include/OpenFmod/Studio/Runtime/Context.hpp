@@ -24,6 +24,7 @@ public:
     void StopAll(bool immediate);
     void Render(float* stereo, std::size_t frames, RenderProfile* profile);
     float Random();
+    bool IsOneshot(const Bank::Guid& event);
     Library Resources;
     SourceLibrary Sources;
     BusGraph Buses;
@@ -36,6 +37,8 @@ public:
     std::vector<std::weak_ptr<EventInstance>> Events;
 private:
     std::mt19937 generator;
+    std::map<Bank::Guid, bool> oneshotEvents;
+    std::uint64_t oneshotRevision{};
     std::vector<std::shared_ptr<EventInstance>> retained;
     std::map<Bank::Guid, std::uint64_t> lastStarts;
     std::uint64_t launchSequence{};

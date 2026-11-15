@@ -1,5 +1,6 @@
 #include "OpenFmod/Studio/Runtime/State.hpp"
 #include "OpenFmod/Studio/Runtime/System.hpp"
+#include "OpenFmod/Studio/Event/Inspection.hpp"
 #include <algorithm>
 #include <chrono>
 #include <limits>
@@ -7,6 +8,15 @@ namespace OpenFmod::Studio {
 RuntimeContext::RuntimeContext(std::uint32_t sampleRate, std::uint32_t seed)
     : Sources(Resources), Buses(Resources, sampleRate), Globals(Resources), Playlists(Resources), Clock(sampleRate), SampleRate(sampleRate), generator(seed) {}
 float RuntimeContext::Random() { return std::generate_canonical<float, 24>(generator); }
+bool RuntimeContext::IsOneshot(const Bank::Guid& event) {
+    const auto revision = Resources.GetRevision();
+    if (oneshotRevision != revision) {
+        oneshotEvents.clear();
+        oneshotRevision = revision;
+    }
+    if (const auto found = oneshotEvents.find(event); found != oneshotEvents.end()) return found->second;
+    return oneshotEvents.emplace(event, IsEventOneshot(Resources, event)).first->second;
+}
 std::shared_ptr<EventInstance> RuntimeContext::Create(const Bank::Guid& event, std::shared_ptr<EventRouting> parent, std::optional<Bank::Guid> input) {
     auto result = std::shared_ptr<EventInstance>(new EventInstance(shared_from_this(), event, std::move(parent), input));
     Events.push_back(result);
