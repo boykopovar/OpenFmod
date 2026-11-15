@@ -29,7 +29,6 @@ void BusGraph::RemoveScope(std::uint64_t scope) {
     for (const auto& [identity, node] : nodes) if (identity.first == scope) removed.emplace(node.AudioId, identity);
     removeNodes(removed);
     scopes.erase(scope);
-    connectionsDirty = true;
     prune();
     connect();
 }
@@ -75,6 +74,7 @@ void BusGraph::removeNodes(const NodeRemoval& removed) {
     }
     for (const auto& [id, identity] : removed) {
         const auto& node = nodes.at(identity);
+        connectionsDirty = connectionsDirty || !node.Effects.empty() || !node.Sidechains.empty();
         if (!library.Contains<Bus>(node.Model->Id)) registryRevision.reset();
         for (const auto& [sidechain, model] : node.Sidechains) {
             if (!library.Contains<Sidechain>(sidechain)) registryRevision.reset();
@@ -83,6 +83,5 @@ void BusGraph::removeNodes(const NodeRemoval& removed) {
         graph.RemoveBus(id);
         nodes.erase(identity);
     }
-    connectionsDirty = true;
 }
 }
