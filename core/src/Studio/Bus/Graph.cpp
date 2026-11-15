@@ -98,5 +98,6 @@ void BusGraph::SetPitch(const Bank::Guid& bus, float pitch, std::uint64_t scope)
     graph.SetPitch(id, node.BasePitch * pitch);
     node.UserPitch = pitch;
 }
+std::optional<std::uint64_t> BusGraph::PruneAndGetNextEnd() { return graph.PruneAndGetNextEnd(); }
 std::optional<std::uint64_t> BusGraph::FramesUntilNextEnd() const { return graph.FramesUntilNextEnd(); }
 }

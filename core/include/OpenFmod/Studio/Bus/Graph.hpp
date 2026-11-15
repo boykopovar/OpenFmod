@@ -20,6 +20,7 @@ public:
     Audio::Mixer& GetMixer(const Bank::Guid& bus, std::uint64_t scope = 0);
     void Render(float* stereo, std::size_t frames);
     std::optional<std::uint64_t> FramesUntilNextEnd() const;
+    std::optional<std::uint64_t> PruneAndGetNextEnd();
 private:
     using Key = std::pair<std::uint64_t, Bank::Guid>;
     using NodeRemoval = std::map<std::uint64_t, Key, std::greater<std::uint64_t>>;

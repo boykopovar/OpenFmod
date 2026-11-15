@@ -16,6 +16,7 @@ public:
     void SetVoiceGain(std::uint64_t voice, float value);
     void SetVoicePitch(std::uint64_t voice, float value);
     std::optional<std::uint64_t> FramesUntilNextEnd() const;
+    std::optional<std::uint64_t> PruneAndGetNextEnd();
     void Render(float* stereo, std::size_t frames);
 private:
     Voice& requireVoice(std::uint64_t voice);

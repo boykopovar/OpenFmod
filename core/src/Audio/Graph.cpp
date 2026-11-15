@@ -193,6 +193,14 @@ void Graph::Render(float* stereo, std::size_t frames) {
     const auto& output = requireBus(0).buffer;
     std::copy(output.begin(), output.end(), stereo);
 }
+std::optional<std::uint64_t> Graph::PruneAndGetNextEnd() {
+    std::optional<std::uint64_t> result;
+    for (auto& entry : buses) {
+        const auto end = entry.second->mixer.PruneAndGetNextEnd();
+        if (end && (!result || *end < *result)) result = end;
+    }
+    return result;
+}
 std::optional<std::uint64_t> Graph::FramesUntilNextEnd() const {
     std::optional<std::uint64_t> result;
     for (const auto& [id, bus] : buses) {

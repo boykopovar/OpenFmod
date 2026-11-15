@@ -60,8 +60,7 @@ void RuntimeContext::Render(float* stereo, std::size_t frames) {
                     }
                 }
                 Buses.SetSnapshots(snapshots);
-                Buses.Render(nullptr, 0);
-                if (const auto end = Buses.FramesUntilNextEnd()) count = std::min<std::uint64_t>(count, *end);
+                if (const auto end = Buses.PruneAndGetNextEnd()) count = std::min<std::uint64_t>(count, *end);
                 if (!count) throw FormatError("Audio render made no progress");
                 Buses.Render(stereo + frame * 2, count);
                 Clock.Advance(count);

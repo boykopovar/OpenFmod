@@ -22,6 +22,7 @@ public:
     void AddTransform(std::uint64_t bus, ProcessingStage stage, std::shared_ptr<IAudioTransform> processor);
     void Render(float* stereo, std::size_t frames);
     std::optional<std::uint64_t> FramesUntilNextEnd() const;
+    std::optional<std::uint64_t> PruneAndGetNextEnd();
 private:
     struct Bus;
     Bus& requireBus(std::uint64_t id);

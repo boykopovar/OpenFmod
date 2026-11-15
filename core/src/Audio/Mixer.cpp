@@ -61,6 +61,21 @@ std::optional<std::uint64_t> Mixer::FramesUntilNextEnd() const {
     }
     return result;
 }
+std::optional<std::uint64_t> Mixer::PruneAndGetNextEnd() {
+    const std::lock_guard lock(mutex);
+    std::optional<std::uint64_t> result;
+    for (auto current = voices.begin(); current != voices.end();) {
+        auto& voice = current->second;
+        if (!voice.Mix(nullptr, 0, gain, pitch).Playing) {
+            current = voices.erase(current);
+            continue;
+        }
+        const auto end = voice.FramesUntilEnd(pitch);
+        if (end && (!result || *end < *result)) result = end;
+        ++current;
+    }
+    return result;
+}
 void Mixer::Render(float* stereo, std::size_t frames) {
     if (frames > std::numeric_limits<std::size_t>::max() / channels || (frames && !stereo)) throw FormatError("Invalid mixer output buffer");
     std::lock_guard<std::mutex> lock(mutex);
