@@ -7,7 +7,8 @@ void EventState::Prepare(std::uint32_t ticks) {
     auto tick = begin;
     Transport->Advance(ticks, Input().Parameters, [this] { return Context->Random(); }, [this, &tick](const auto& span) {
         spans.push_back({tick, span});
-        for (auto action : Schedule->Process(span)) actions.push_back({tick + action.Delay, std::move(action)});
+        Schedule->Process(span, scheduledActions);
+        for (const auto& action : scheduledActions) actions.push_back({tick + action.Delay, action});
         tick += span.Duration;
     });
     plannedPosition = Transport->GetPosition();

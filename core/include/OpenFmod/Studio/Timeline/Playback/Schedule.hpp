@@ -21,6 +21,7 @@ class TimelineSchedule {
 public:
     explicit TimelineSchedule(const TimelineResource& model);
     std::vector<TimelineAction> Process(const TimelineSpan& span);
+    void Process(const TimelineSpan& span, std::vector<TimelineAction>& actions);
     std::vector<TimelineAction> Clear();
 private:
     void schedule(const TimelineSpan& span, const TimelineCursor& cursor, const std::vector<ScheduledInstrument>& entries, bool timeLocked, std::vector<TimelineAction>& actions);

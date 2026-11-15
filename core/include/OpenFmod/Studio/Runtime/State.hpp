@@ -64,6 +64,7 @@ private:
     struct Action { std::uint64_t Tick; TimelineAction Value; };
     struct Span { std::uint64_t Tick; TimelineSpan Value; };
     std::deque<Action> actions;
+    std::vector<TimelineAction> scheduledActions;
     std::vector<Span> spans;
     std::uint64_t started{};
     std::uint64_t updated{};

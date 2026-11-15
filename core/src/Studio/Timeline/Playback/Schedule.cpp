@@ -36,6 +36,11 @@ void TimelineSchedule::schedule(const TimelineSpan& span, const TimelineCursor& 
     }
 }
 std::vector<TimelineAction> TimelineSchedule::Process(const TimelineSpan& span) {
+    std::vector<TimelineAction> actions;
+    Process(span, actions);
+    return actions;
+}
+void TimelineSchedule::Process(const TimelineSpan& span, std::vector<TimelineAction>& actions) {
     if (!span.Duration || !span.Count || span.Count > span.Cursors.size()) throw FormatError("Invalid timeline schedule span");
     const auto containsGeneration = [&](std::uint64_t generation) {
         return std::any_of(span.Cursors.begin(), span.Cursors.begin() + span.Count, [&](const auto& cursor) { return cursor.Generation == generation; });
@@ -47,7 +52,7 @@ std::vector<TimelineAction> TimelineSchedule::Process(const TimelineSpan& span) 
         if (found != positions.begin() + positionCount && found->second != cursor.Position) throw FormatError("Discontinuous timeline cursor generation");
         if (cursor.Role == TimelineRole::Transition && !span.Sequence) throw FormatError("Transition cursor has no sequence");
     }
-    std::vector<TimelineAction> actions;
+    actions.clear();
     for (auto it = active.begin(); it != active.end();) {
         if (!containsGeneration(it->first.Generation)) {
             auto action = it->second;
@@ -70,7 +75,6 @@ std::vector<TimelineAction> TimelineSchedule::Process(const TimelineSpan& span) 
         positions[i] = {cursor.Generation, cursor.Advancing ? TimelineEnd(cursor.Position, span.Duration) : cursor.Position};
     }
     std::stable_sort(actions.begin(), actions.end(), [](const auto& left, const auto& right) { return left.Delay < right.Delay; });
-    return actions;
 }
 std::vector<TimelineAction> TimelineSchedule::Clear() {
     std::vector<TimelineAction> result;
