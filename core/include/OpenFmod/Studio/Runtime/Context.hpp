@@ -7,6 +7,7 @@
 #include "OpenFmod/Studio/Timeline/Timing/Clock.hpp"
 #include <random>
 namespace OpenFmod::Studio {
+struct RenderProfile;
 struct EventRouting {
     EventRouting(BusGraph& graph, const Event& event, std::shared_ptr<EventRouting> parent, std::optional<Bank::Guid> input);
     ~EventRouting();
@@ -21,7 +22,7 @@ public:
     bool Admit(EventInstance& event);
     void Retain(const std::shared_ptr<EventInstance>& event);
     void StopAll(bool immediate);
-    void Render(float* stereo, std::size_t frames);
+    void Render(float* stereo, std::size_t frames, RenderProfile* profile);
     float Random();
     Library Resources;
     SourceLibrary Sources;

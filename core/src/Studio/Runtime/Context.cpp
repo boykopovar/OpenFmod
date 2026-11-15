@@ -1,5 +1,7 @@
 #include "OpenFmod/Studio/Runtime/State.hpp"
+#include "OpenFmod/Studio/Runtime/System.hpp"
 #include <algorithm>
+#include <chrono>
 #include <limits>
 namespace OpenFmod::Studio {
 RuntimeContext::RuntimeContext(std::uint32_t sampleRate, std::uint32_t seed)
@@ -17,10 +19,11 @@ void RuntimeContext::StopAll(bool immediate) {
     for (const auto& entry : Events) if (auto event = entry.lock()) event->Stop(immediate);
     if (immediate) { retained.clear(); Commands.clear(); }
 }
-void RuntimeContext::Render(float* stereo, std::size_t frames) {
+void RuntimeContext::Render(float* stereo, std::size_t frames, RenderProfile* profile) {
     if (rendering || (frames && !stereo) || frames > std::numeric_limits<std::size_t>::max() / 2) throw FormatError("Invalid or recursive system render");
     rendering = true;
     try {
+        std::chrono::steady_clock::duration busTime{};
         std::vector<SnapshotLayer> snapshots;
         std::size_t frame = 0;
         while (frame < frames) {
@@ -60,10 +63,12 @@ void RuntimeContext::Render(float* stereo, std::size_t frames) {
                         snapshots.insert(snapshots.end(), layers.begin(), layers.end());
                     }
                 }
+                const auto busStarted = profile ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
                 Buses.SetSnapshots(snapshots);
                 if (const auto end = Buses.PruneAndGetNextEnd()) count = std::min<std::uint64_t>(count, *end);
                 if (!count) throw FormatError("Audio render made no progress");
                 Buses.Render(stereo + frame * 2, count);
+                if (profile) busTime += std::chrono::steady_clock::now() - busStarted;
                 Clock.Advance(count);
                 Globals.Advance(static_cast<double>(count) / SampleRate);
                 frame += count;
@@ -73,6 +78,7 @@ void RuntimeContext::Render(float* stereo, std::size_t frames) {
             Events.erase(std::remove_if(Events.begin(), Events.end(), [](const auto& event) { return event.expired(); }), Events.end());
         }
         for (std::size_t i = 0; i < Events.size(); ++i) if (auto event = Events[i].lock(); event && event->IsPlaying()) event->state->Update();
+        if (profile) profile->BusMicroseconds = std::chrono::duration_cast<std::chrono::microseconds>(busTime).count();
         rendering = false;
     } catch (...) {
         rendering = false;

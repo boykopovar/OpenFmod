@@ -7,6 +7,9 @@
 namespace OpenFmod::Studio {
 class EventInstance;
 class RuntimeContext;
+struct RenderProfile {
+    std::uint64_t BusMicroseconds{};
+};
 class System {
 public:
     explicit System(std::uint32_t sampleRate = 48000, std::uint32_t seed = 0);
@@ -27,7 +30,7 @@ public:
     void SetBusVolume(const Bank::Guid& bus, float volume);
     void SetParameter(const Bank::Guid& parameter, float value, bool immediate = false);
     void SetProgrammerSoundFactory(ProgrammerSoundFactory factory);
-    void Render(float* stereo, std::size_t frames);
+    void Render(float* stereo, std::size_t frames, RenderProfile* profile = nullptr);
     void StopAll(bool immediate = true);
 private:
     std::shared_ptr<RuntimeContext> context;

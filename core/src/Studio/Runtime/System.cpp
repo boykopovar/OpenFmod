@@ -46,6 +46,6 @@ std::shared_ptr<EventInstance> System::CreateInstance(const Bank::Guid& event) {
 void System::SetBusVolume(const Bank::Guid& bus, float volume) { context->Buses.SetVolume(bus, volume); }
 void System::SetParameter(const Bank::Guid& parameter, float value, bool immediate) { context->Globals.SetValue(parameter, value, immediate); }
 void System::SetProgrammerSoundFactory(ProgrammerSoundFactory factory) { context->Programmer = std::move(factory); }
-void System::Render(float* stereo, std::size_t frames) { context->Render(stereo, frames); }
+void System::Render(float* stereo, std::size_t frames, RenderProfile* profile) { context->Render(stereo, frames, profile); }
 void System::StopAll(bool immediate) { context->StopAll(immediate); }
 }
