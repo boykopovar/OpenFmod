@@ -25,6 +25,7 @@ void RuntimeContext::Render(float* stereo, std::size_t frames, RenderProfile* pr
     try {
         std::chrono::steady_clock::duration busTime{};
         std::vector<SnapshotLayer> snapshots;
+        std::vector<std::function<void()>> pendingCommands;
         std::size_t frame = 0;
         while (frame < frames) {
             const auto block = std::min<std::size_t>(64, frames - frame);
@@ -47,9 +48,9 @@ void RuntimeContext::Render(float* stereo, std::size_t frames, RenderProfile* pr
                     }
                     prepared = Events.size();
                     if (Commands.empty()) break;
-                    auto commands = std::move(Commands);
-                    Commands.clear();
-                    for (auto& command : commands) command();
+                    Commands.swap(pendingCommands);
+                    for (auto& command : pendingCommands) command();
+                    pendingCommands.clear();
                 }
                 snapshots.clear();
                 auto count = remaining;
