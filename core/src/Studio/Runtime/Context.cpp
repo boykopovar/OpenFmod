@@ -43,8 +43,6 @@ void RuntimeContext::Render(float* stereo, std::size_t frames, RenderProfile* pr
     rendering = true;
     try {
         std::chrono::steady_clock::duration busTime{};
-        std::vector<SnapshotLayer> snapshots;
-        std::vector<std::function<void()>> pendingCommands;
         std::size_t frame = 0;
         while (frame < frames) {
             const auto block = std::min<std::size_t>(64, frames - frame);
@@ -99,8 +97,11 @@ void RuntimeContext::Render(float* stereo, std::size_t frames, RenderProfile* pr
         }
         for (std::size_t i = 0; i < Events.size(); ++i) if (auto event = Events[i].lock(); event && event->IsPlaying()) event->state->Update();
         if (profile) profile->BusMicroseconds = std::chrono::duration_cast<std::chrono::microseconds>(busTime).count();
+        snapshots.clear();
         rendering = false;
     } catch (...) {
+        pendingCommands.clear();
+        snapshots.clear();
         rendering = false;
         throw;
     }

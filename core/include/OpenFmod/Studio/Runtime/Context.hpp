@@ -45,6 +45,8 @@ private:
     std::vector<std::shared_ptr<EventInstance>> retained;
     std::map<Bank::Guid, std::uint64_t> lastStarts;
     std::uint64_t launchSequence{};
+    std::vector<SnapshotLayer> snapshots;
+    std::vector<std::function<void()>> pendingCommands;
     bool rendering{};
 };
 }
