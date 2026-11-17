@@ -20,6 +20,8 @@ private:
     float autoPitchMaximum{};
     float autoPitchMinimum{};
     bool envelope{};
+    mutable std::optional<std::pair<float, float>> gainConversion;
+    mutable std::optional<std::pair<float, float>> pitchConversion;
 };
 }
 #endif

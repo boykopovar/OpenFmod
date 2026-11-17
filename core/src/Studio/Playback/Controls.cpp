@@ -31,7 +31,12 @@ InstrumentControls::InstrumentControls(const Library& library, const Instrument&
 }
 void InstrumentControls::Update(const AutomationInput& input, double milliseconds) { properties.Update(input, milliseconds); }
 float InstrumentControls::Get(std::uint32_t id) const { return properties.Get(id); }
-float InstrumentControls::GetGain() const { return VolumeGain(properties.Get(0)) * properties.Get(4); }
+float InstrumentControls::GetGain() const {
+    const auto decibels = properties.Get(0);
+    if (!gainConversion || gainConversion->first != decibels)
+        gainConversion = std::pair{decibels, VolumeGain(decibels)};
+    return gainConversion->second * properties.Get(4);
+}
 float InstrumentControls::GetPitch(const AutomationInput& input) const {
     float multiplier = 1;
     if (autoPitchParameter != Bank::Guid{}) {
@@ -41,7 +46,10 @@ float InstrumentControls::GetPitch(const AutomationInput& input) const {
             + (input.Parameters(autoPitchParameter) - parameterMinimum) / range * (1 - autoPitchMinimum);
         if (!std::isfinite(multiplier) || multiplier < 0) throw FormatError("Invalid automatic pitch multiplier");
     }
-    return multiplier * PitchRatio(std::clamp(properties.Get(1), -48.0f, 48.0f));
+    const auto semitones = std::clamp(properties.Get(1), -48.0f, 48.0f);
+    if (!pitchConversion || pitchConversion->first != semitones)
+        pitchConversion = std::pair{semitones, PitchRatio(semitones)};
+    return multiplier * pitchConversion->second;
 }
 void InstrumentControls::Release(double milliseconds) { properties.Release(milliseconds); }
 bool InstrumentControls::IsFinished(double milliseconds) const { return properties.IsFinished(milliseconds); }
