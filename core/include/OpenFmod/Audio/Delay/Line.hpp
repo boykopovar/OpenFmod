@@ -15,16 +15,46 @@ public:
         }
         values.resize(size);
     }
-    void Advance() { position = (position - 1) & (values.size() - 1); }
-    void Write(float value) { values[position] = FlushSubnormal(value); }
+    DelayLine(const DelayLine&) = default;
+    DelayLine(DelayLine&&) noexcept = default;
+    DelayLine& operator=(DelayLine&&) noexcept = default;
+    DelayLine& operator=(const DelayLine& source) {
+        if (this == &source) return *this;
+        if (!source.written && values.size() == source.values.size()) Reset();
+        else {
+            values = source.values;
+            position = source.position;
+            initialized = source.initialized;
+            written = source.written;
+        }
+        return *this;
+    }
+    void Advance() {
+        position = (position - 1) & (values.size() - 1);
+        if (initialized < values.size()) {
+            values[position] = 0;
+            ++initialized;
+        }
+    }
+    void Write(float value) {
+        values[position] = FlushSubnormal(value);
+        written = true;
+    }
     float Read(std::size_t delay) const {
         if (delay >= values.size()) throw FormatError("Audio delay exceeds capacity");
-        return values[(position + delay) & (values.size() - 1)];
+        return delay < initialized ? values[(position + delay) & (values.size() - 1)] : 0;
     }
-    void Reset() { std::fill(values.begin(), values.end(), 0); position = 0; }
+    void Reset() {
+        position = 0;
+        initialized = 1;
+        written = false;
+        if (!values.empty()) values[0] = 0;
+    }
 private:
     std::vector<float> values;
     std::size_t position{};
+    std::size_t initialized{1};
+    bool written{};
 };
 }
 #endif
