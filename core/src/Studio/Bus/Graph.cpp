@@ -51,14 +51,9 @@ std::uint64_t BusGraph::resolve(const Bank::Guid& bus, std::uint64_t scope) {
         Node node;
         node.Model = model;
         node.ParentAudioId = parentId;
-        const auto levels = baseLevels(*model);
-        node.BaseGain = VolumeGain(levels.VolumeDecibels);
-        node.BasePitch = PitchRatio(levels.PitchSemitones);
         node.AudioId = graph.AddBus(parentId, static_cast<Audio::SpeakerMode>(model->ChannelLayout));
         const auto audioId = node.AudioId;
         try {
-            graph.SetGain(node.AudioId, node.BaseGain);
-            graph.SetPitch(node.AudioId, node.BasePitch);
             attach(node, model->PreEffects, Audio::ProcessingStage::BeforeFader);
             attach(node, model->PostEffects, Audio::ProcessingStage::AfterFader);
             applySnapshots(node);
