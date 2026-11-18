@@ -83,7 +83,7 @@ void BusGraph::removeNodes(const NodeRemoval& removed) {
         } else ++edge;
     }
     for (const auto& [id, identity] : removed) {
-        const auto& node = nodes.at(identity);
+        auto& node = nodes.at(identity);
         connectionsDirty = connectionsDirty || !node.Effects.empty() || !node.Sidechains.empty();
         if (!library.Contains<Bus>(node.Model->Id)) registryRevision.reset();
         for (const auto& [sidechain, model] : node.Sidechains) {
@@ -91,6 +91,14 @@ void BusGraph::removeNodes(const NodeRemoval& removed) {
             static_cast<void>(model);
         }
         graph.RemoveBus(id);
+        for (auto& [effect, processor] : node.Effects) {
+            if (idleEffectCount == 64 || !processor.unique()) continue;
+            const auto cached = effectTemplates.find(effect);
+            if (cached == effectTemplates.end() || cached->second.Count == cached->second.Idle.size() ||
+                node.EffectModels.at(effect) != cached->second.Model) continue;
+            cached->second.Idle[cached->second.Count++] = std::move(processor);
+            ++idleEffectCount;
+        }
         nodes.erase(identity);
     }
 }

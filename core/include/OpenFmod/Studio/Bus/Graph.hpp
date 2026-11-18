@@ -65,7 +65,14 @@ private:
     SnapshotMix snapshots;
     std::map<std::uint64_t, Scope> scopes;
     std::map<Key, Node> nodes;
-    std::map<Bank::Guid, EffectProcessor> effectTemplates;
+    struct EffectCache {
+        std::shared_ptr<const Effect> Model;
+        EffectProcessor Prototype;
+        std::array<std::shared_ptr<EffectProcessor>, 4> Idle{};
+        std::size_t Count{};
+    };
+    std::map<Bank::Guid, EffectCache> effectTemplates;
+    std::size_t idleEffectCount{};
     std::map<Bank::Guid, std::vector<Bank::Guid>> providers;
     std::map<Bank::Guid, std::vector<Bank::Guid>> controls;
     std::set<Key> resolving;

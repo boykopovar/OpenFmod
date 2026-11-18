@@ -7,8 +7,17 @@ void BusGraph::attach(Node& node, const std::vector<BusEffect>& effects, Audio::
             const auto retained = library.Retain<Effect>(item.Id);
             node.EffectModels.emplace(item.Id, retained);
             const auto& model = *retained;
-            const auto& prototype = effectTemplates.try_emplace(item.Id, model, sampleRate).first->second;
-            auto processor = std::make_shared<EffectProcessor>(prototype);
+            const auto found = effectTemplates.find(item.Id);
+            auto& cache = found == effectTemplates.end()
+                ? effectTemplates.emplace(item.Id, EffectCache{retained, EffectProcessor(model, sampleRate)}).first->second
+                : found->second;
+            std::shared_ptr<EffectProcessor> processor;
+            if (!cache.Count) processor = std::make_shared<EffectProcessor>(cache.Prototype);
+            else {
+                processor = std::move(cache.Idle[--cache.Count]);
+                --idleEffectCount;
+                *processor = cache.Prototype;
+            }
             if (!model.Properties.empty()) {
                 std::map<std::uint32_t, float> base;
                 for (std::size_t index = 0; index < model.Parameters.size(); ++index) {
