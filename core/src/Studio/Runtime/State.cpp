@@ -1,18 +1,25 @@
 #include "OpenFmod/Studio/Runtime/State.hpp"
+#include "OpenFmod/Studio/Runtime/System.hpp"
+#include <chrono>
 #include <cmath>
 #include <limits>
 namespace OpenFmod::Studio {
-EventRouting::EventRouting(BusGraph& graph, const Event& event, std::shared_ptr<EventRouting> parent, std::optional<Bank::Guid> input)
-    : Graph(graph), Parent(std::move(parent)), Scope(graph.CreateScope(event, Parent ? Parent->Scope : 0, input)) {}
+EventRouting::EventRouting(BusGraph& graph, const Event& event, std::shared_ptr<EventRouting> parent, std::optional<Bank::Guid> input, EventCreationProfile* profile)
+    : Graph(graph), Parent(std::move(parent)), Scope(graph.CreateScope(event, Parent ? Parent->Scope : 0, input, profile)) {}
 EventRouting::~EventRouting() { Graph.RemoveScope(Scope); }
-EventState::EventState(std::shared_ptr<RuntimeContext> context, const Bank::Guid& event, std::shared_ptr<EventRouting> parent, std::optional<Bank::Guid> input)
+EventState::EventState(std::shared_ptr<RuntimeContext> context, const Bank::Guid& event, std::shared_ptr<EventRouting> parent, std::optional<Bank::Guid> input, EventCreationProfile* profile)
     : Context(std::move(context)), Model(Context->Resources.Retain<PropertyModel<Event>>(event)),
       Parameters(Context->Resources, Model->Definition, Context->Globals), Bindings(Context->GetAutomationBindings(Model->Definition)),
       Playlists(Context->Resources, Context->Playlists) {
     BankId = Context->Resources.GetOwner<PropertyModel<Event>>(event)->Id;
     const auto& definition = Model->Definition;
     if (!Model->Properties.empty()) throw FormatError("Event level animated properties require runtime bindings");
-    if (definition.MasterBus != Bank::Guid{}) Routing = std::make_shared<EventRouting>(Context->Buses, definition, std::move(parent), input);
+    if (definition.MasterBus != Bank::Guid{}) {
+        using Clock = std::chrono::steady_clock;
+        const auto started = profile ? Clock::now() : Clock::time_point{};
+        Routing = std::make_shared<EventRouting>(Context->Buses, definition, std::move(parent), input, profile);
+        if (profile) profile->RoutingMicroseconds = std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - started).count();
+    }
     if (definition.Timeline != Bank::Guid{}) {
         Timeline = Context->Resources.Retain<TimelineResource>(definition.Timeline);
         duration = Context->GetTimelineDuration(definition.Timeline, *Timeline);

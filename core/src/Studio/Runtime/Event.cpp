@@ -1,8 +1,8 @@
 #include "OpenFmod/Studio/Runtime/State.hpp"
 #include <cmath>
 namespace OpenFmod::Studio {
-EventInstance::EventInstance(std::shared_ptr<RuntimeContext> context, const Bank::Guid& event, std::shared_ptr<EventRouting> parent, std::optional<Bank::Guid> input)
-    : state(std::make_unique<EventState>(std::move(context), event, std::move(parent), input)) {}
+EventInstance::EventInstance(std::shared_ptr<RuntimeContext> context, const Bank::Guid& event, std::shared_ptr<EventRouting> parent, std::optional<Bank::Guid> input, EventCreationProfile* profile)
+    : state(std::make_unique<EventState>(std::move(context), event, std::move(parent), input, profile)) {}
 EventInstance::~EventInstance() = default;
 void EventInstance::Start(const SoundStart& position) {
     state->Stop(true);

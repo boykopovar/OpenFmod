@@ -2,8 +2,8 @@
 #include "OpenFmod/Studio/Levels.hpp"
 #include <cmath>
 namespace OpenFmod::Studio {
-BusGraph::BusGraph(const Library& library, std::uint32_t sampleRate)
-    : library(library), sampleRate(sampleRate), graph(sampleRate), effectBindings(library, Event{}) {
+BusGraph::BusGraph(const Library& library, std::uint32_t sampleRate, Audio::Mixer::Access access)
+    : library(library), sampleRate(sampleRate), graph(sampleRate, access), effectBindings(library, Event{}) {
     Refresh();
 }
 BusGraph::Key BusGraph::key(const Bank::Guid& bus, std::uint64_t scope) const {

@@ -8,7 +8,7 @@
 namespace OpenFmod::Studio {
 class EventState : public IEventControl {
 public:
-    EventState(std::shared_ptr<RuntimeContext> context, const Bank::Guid& event, std::shared_ptr<EventRouting> parent, std::optional<Bank::Guid> input);
+    EventState(std::shared_ptr<RuntimeContext> context, const Bank::Guid& event, std::shared_ptr<EventRouting> parent, std::optional<Bank::Guid> input, EventCreationProfile* profile);
     void Start(const SoundStart& position);
     void Stop(bool immediate);
     void End(bool cutOff);

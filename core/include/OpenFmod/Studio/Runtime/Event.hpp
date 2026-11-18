@@ -5,6 +5,7 @@ namespace OpenFmod::Studio {
 class RuntimeContext;
 class EventState;
 struct EventRouting;
+struct EventCreationProfile;
 enum class PlaybackState { Stopped, Playing, Sustaining, Stopping };
 class EventInstance final : public IEventVoice, public std::enable_shared_from_this<EventInstance> {
 public:
@@ -25,7 +26,7 @@ private:
     friend class System;
     friend class RuntimeContext;
     friend class EventState;
-    EventInstance(std::shared_ptr<RuntimeContext> context, const Bank::Guid& event, std::shared_ptr<EventRouting> parent, std::optional<Bank::Guid> input);
+    EventInstance(std::shared_ptr<RuntimeContext> context, const Bank::Guid& event, std::shared_ptr<EventRouting> parent, std::optional<Bank::Guid> input, EventCreationProfile* profile);
     std::unique_ptr<EventState> state;
 };
 }

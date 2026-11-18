@@ -9,7 +9,7 @@
 namespace OpenFmod::Studio {
 struct RenderProfile;
 struct EventRouting {
-    EventRouting(BusGraph& graph, const Event& event, std::shared_ptr<EventRouting> parent, std::optional<Bank::Guid> input);
+    EventRouting(BusGraph& graph, const Event& event, std::shared_ptr<EventRouting> parent, std::optional<Bank::Guid> input, EventCreationProfile* profile);
     ~EventRouting();
     BusGraph& Graph;
     std::shared_ptr<EventRouting> Parent;
@@ -18,7 +18,7 @@ struct EventRouting {
 class RuntimeContext : public std::enable_shared_from_this<RuntimeContext> {
 public:
     RuntimeContext(std::uint32_t sampleRate, std::uint32_t seed);
-    std::shared_ptr<EventInstance> Create(const Bank::Guid& event, std::shared_ptr<EventRouting> parent = {}, std::optional<Bank::Guid> input = {});
+    std::shared_ptr<EventInstance> Create(const Bank::Guid& event, std::shared_ptr<EventRouting> parent = {}, std::optional<Bank::Guid> input = {}, EventCreationProfile* profile = nullptr);
     bool Admit(EventInstance& event);
     void Retain(const std::shared_ptr<EventInstance>& event);
     void StopAll(bool immediate);

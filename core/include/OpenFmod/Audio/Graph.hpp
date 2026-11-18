@@ -9,7 +9,7 @@ namespace OpenFmod::Audio {
 enum class ProcessingStage { BeforeFader, AfterFader };
 class Graph {
 public:
-    explicit Graph(std::uint32_t sampleRate);
+    explicit Graph(std::uint32_t sampleRate, Mixer::Access access = Mixer::Access::Synchronized);
     ~Graph();
     std::uint64_t AddBus(std::uint64_t parent, SpeakerMode layout = SpeakerMode::Stereo);
     void RemoveBus(std::uint64_t bus);
@@ -33,6 +33,7 @@ private:
     std::vector<Bus*> order;
     std::uint64_t nextId{1};
     std::uint32_t sampleRate;
+    Mixer::Access access;
 };
 }
 #endif

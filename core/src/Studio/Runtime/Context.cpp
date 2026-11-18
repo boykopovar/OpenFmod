@@ -7,7 +7,7 @@
 #include <limits>
 namespace OpenFmod::Studio {
 RuntimeContext::RuntimeContext(std::uint32_t sampleRate, std::uint32_t seed)
-    : Sources(Resources), Buses(Resources, sampleRate), Globals(Resources), Playlists(Resources), Clock(sampleRate), SampleRate(sampleRate), generator(seed) {}
+    : Sources(Resources), Buses(Resources, sampleRate, Audio::Mixer::Access::Serialized), Globals(Resources), Playlists(Resources), Clock(sampleRate), SampleRate(sampleRate), generator(seed) {}
 float RuntimeContext::Random() { return std::generate_canonical<float, 24>(generator); }
 void RuntimeContext::refreshInspectionCache() {
     const auto revision = Resources.GetRevision();
@@ -32,8 +32,8 @@ std::uint32_t RuntimeContext::GetTimelineDuration(const Bank::Guid& id, const Ti
     if (const auto found = timelineDurations.find(id); found != timelineDurations.end()) return found->second;
     return timelineDurations.emplace(id, TimelineDuration(timeline)).first->second;
 }
-std::shared_ptr<EventInstance> RuntimeContext::Create(const Bank::Guid& event, std::shared_ptr<EventRouting> parent, std::optional<Bank::Guid> input) {
-    auto result = std::shared_ptr<EventInstance>(new EventInstance(shared_from_this(), event, std::move(parent), input));
+std::shared_ptr<EventInstance> RuntimeContext::Create(const Bank::Guid& event, std::shared_ptr<EventRouting> parent, std::optional<Bank::Guid> input, EventCreationProfile* profile) {
+    auto result = std::shared_ptr<EventInstance>(new EventInstance(shared_from_this(), event, std::move(parent), input, profile));
     Events.push_back(result);
     return result;
 }

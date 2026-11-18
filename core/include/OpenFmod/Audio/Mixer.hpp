@@ -6,7 +6,8 @@
 namespace OpenFmod::Audio {
 class Mixer {
 public:
-    explicit Mixer(std::uint32_t rate, SpeakerMode layout = SpeakerMode::Stereo);
+    enum class Access { Synchronized, Serialized };
+    explicit Mixer(std::uint32_t rate, SpeakerMode layout = SpeakerMode::Stereo, Access access = Access::Synchronized);
     std::uint64_t Play(std::unique_ptr<IAudioSource> source, VoiceSettings settings = {});
     bool Stop(std::uint64_t voice);
     void Finish(std::uint64_t voice);
@@ -22,7 +23,8 @@ private:
     friend class Graph;
     bool render(float* output, std::size_t frames);
     Voice& requireVoice(std::uint64_t voice);
-    mutable std::mutex mutex;
+    std::unique_lock<std::mutex> lockAccess() const;
+    mutable std::optional<std::mutex> mutex;
     std::map<std::uint64_t, Voice> voices;
     std::uint64_t nextId{1};
     std::uint32_t rate;

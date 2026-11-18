@@ -7,7 +7,7 @@
 namespace OpenFmod::Audio {
 struct Graph::Bus {
     using Processor = std::variant<std::shared_ptr<IAudioProcessor>, std::shared_ptr<IAudioTransform>>;
-    Bus(std::uint32_t rate, std::uint64_t parent, Bus* parentBus, SpeakerMode layout) : parent(parent), parentBus(parentBus), mixer(rate, layout), layout(layout) {}
+    Bus(std::uint32_t rate, std::uint64_t parent, Bus* parentBus, SpeakerMode layout, Mixer::Access access) : parent(parent), parentBus(parentBus), mixer(rate, layout, access), layout(layout) {}
     std::uint64_t parent;
     Bus* parentBus;
     std::size_t children{};
@@ -25,8 +25,8 @@ struct Graph::Bus {
     std::vector<Processor> before;
     std::vector<Processor> after;
 };
-Graph::Graph(std::uint32_t sampleRate) : sampleRate(sampleRate) {
-    order.push_back(buses.emplace(0, std::make_unique<Bus>(sampleRate, 0, nullptr, SpeakerMode::Stereo)).first->second.get());
+Graph::Graph(std::uint32_t sampleRate, Mixer::Access access) : sampleRate(sampleRate), access(access) {
+    order.push_back(buses.emplace(0, std::make_unique<Bus>(sampleRate, 0, nullptr, SpeakerMode::Stereo, access)).first->second.get());
 }
 Graph::~Graph() = default;
 Graph::Bus& Graph::requireBus(std::uint64_t id) {
@@ -38,7 +38,7 @@ std::uint64_t Graph::AddBus(std::uint64_t parent, SpeakerMode layout) {
     auto& parentBus = requireBus(parent);
     if (!nextId) throw FormatError("Audio bus identifier overflow");
     const auto id = nextId++;
-    auto& node = *buses.emplace(id, std::make_unique<Bus>(sampleRate, parent, &parentBus, layout)).first->second;
+    auto& node = *buses.emplace(id, std::make_unique<Bus>(sampleRate, parent, &parentBus, layout, access)).first->second;
     node.effectivePitch = parentBus.effectivePitch;
     node.mixer.SetPitch(node.effectivePitch);
     order.insert(order.begin(), &node);

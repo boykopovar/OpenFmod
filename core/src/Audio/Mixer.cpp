@@ -4,33 +4,38 @@
 #include <cmath>
 #include <limits>
 namespace OpenFmod::Audio {
-Mixer::Mixer(std::uint32_t rate, SpeakerMode layout) : rate(rate), layout(layout), channels(Speakers(layout).GetChannels()) {
+Mixer::Mixer(std::uint32_t rate, SpeakerMode layout, Access access) : rate(rate), layout(layout), channels(Speakers(layout).GetChannels()) {
     if (!rate) throw FormatError("Invalid output sample rate");
+    if (access == Access::Synchronized) mutex.emplace();
+}
+std::unique_lock<std::mutex> Mixer::lockAccess() const {
+    if (!mutex) return {};
+    return std::unique_lock<std::mutex>(*mutex);
 }
 std::uint64_t Mixer::Play(std::unique_ptr<IAudioSource> source, VoiceSettings settings) {
     Voice voice(std::move(source), settings, rate, layout);
-    std::lock_guard<std::mutex> lock(mutex);
+    const auto lock = lockAccess();
     if (!nextId) throw FormatError("Audio voice identifier overflow");
     const auto id = nextId++;
     voices.emplace(id, std::move(voice));
     return id;
 }
 bool Mixer::Stop(std::uint64_t voice) {
-    std::lock_guard<std::mutex> lock(mutex);
+    const auto lock = lockAccess();
     return voices.erase(voice) != 0;
 }
 void Mixer::Finish(std::uint64_t voice) {
-    std::lock_guard<std::mutex> lock(mutex);
+    const auto lock = lockAccess();
     requireVoice(voice).Finish();
 }
 bool Mixer::IsPlaying(std::uint64_t voice) const {
-    std::lock_guard<std::mutex> lock(mutex);
+    const auto lock = lockAccess();
     const auto found = voices.find(voice);
     return found != voices.end() && found->second.FramesUntilEnd(pitch) != std::optional<std::uint64_t>{0};
 }
 void Mixer::SetGain(float value) {
     if (!std::isfinite(value) || value < 0) throw FormatError("Invalid mixer gain");
-    std::lock_guard<std::mutex> lock(mutex);
+    const auto lock = lockAccess();
     gain = value;
 }
 Voice& Mixer::requireVoice(std::uint64_t voice) {
@@ -40,19 +45,19 @@ Voice& Mixer::requireVoice(std::uint64_t voice) {
 }
 void Mixer::SetPitch(float value) {
     if (!std::isfinite(value) || value <= 0) throw FormatError("Invalid mixer pitch");
-    std::lock_guard<std::mutex> lock(mutex);
+    const auto lock = lockAccess();
     pitch = value;
 }
 void Mixer::SetVoiceGain(std::uint64_t voice, float value) {
-    std::lock_guard<std::mutex> lock(mutex);
+    const auto lock = lockAccess();
     requireVoice(voice).SetGain(value);
 }
 void Mixer::SetVoicePitch(std::uint64_t voice, float value) {
-    std::lock_guard<std::mutex> lock(mutex);
+    const auto lock = lockAccess();
     requireVoice(voice).SetPitch(value);
 }
 std::optional<std::uint64_t> Mixer::FramesUntilNextEnd() const {
-    std::lock_guard<std::mutex> lock(mutex);
+    const auto lock = lockAccess();
     std::optional<std::uint64_t> result;
     for (const auto& [id, voice] : voices) {
         const auto end = voice.FramesUntilEnd(pitch);
@@ -62,7 +67,7 @@ std::optional<std::uint64_t> Mixer::FramesUntilNextEnd() const {
     return result;
 }
 std::optional<std::uint64_t> Mixer::PruneAndGetNextEnd() {
-    const std::lock_guard lock(mutex);
+    const auto lock = lockAccess();
     std::optional<std::uint64_t> result;
     for (auto current = voices.begin(); current != voices.end();) {
         auto& voice = current->second;
@@ -81,7 +86,7 @@ void Mixer::Render(float* stereo, std::size_t frames) {
 }
 bool Mixer::render(float* stereo, std::size_t frames) {
     if (frames > std::numeric_limits<std::size_t>::max() / channels || (frames && !stereo)) throw FormatError("Invalid mixer output buffer");
-    std::lock_guard<std::mutex> lock(mutex);
+    const auto lock = lockAccess();
     if (frames) std::fill_n(stereo, frames * channels, 0.0f);
     if (voices.empty()) return false;
     for (auto iterator = voices.begin(); iterator != voices.end();) {

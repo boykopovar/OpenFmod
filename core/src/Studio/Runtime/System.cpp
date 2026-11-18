@@ -42,7 +42,7 @@ std::vector<Bank::Guid> System::GetEvents(const Bank::Guid& bank) const {
 Bank::Guid System::FindParameter(const std::string& name) const { return context->Globals.FindId(name); }
 Bank::Guid System::FindId(const std::string& path) const { return context->Resources.FindId(path); }
 std::string System::GetPath(const Bank::Guid& id) const { return context->Resources.GetPath(id); }
-std::shared_ptr<EventInstance> System::CreateInstance(const Bank::Guid& event) { return context->Create(event); }
+std::shared_ptr<EventInstance> System::CreateInstance(const Bank::Guid& event, EventCreationProfile* profile) { return context->Create(event, {}, {}, profile); }
 void System::SetBusVolume(const Bank::Guid& bus, float volume) { context->Buses.SetVolume(bus, volume); }
 void System::SetParameter(const Bank::Guid& parameter, float value, bool immediate) { context->Globals.SetValue(parameter, value, immediate); }
 void System::SetProgrammerSoundFactory(ProgrammerSoundFactory factory) { context->Programmer = std::move(factory); }

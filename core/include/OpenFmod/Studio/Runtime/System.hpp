@@ -7,6 +7,11 @@
 namespace OpenFmod::Studio {
 class EventInstance;
 class RuntimeContext;
+struct EventCreationProfile {
+    std::uint64_t RoutingMicroseconds{};
+    std::uint64_t ResolveBusesMicroseconds{};
+    std::uint64_t ConnectBusesMicroseconds{};
+};
 struct RenderProfile {
     std::uint64_t BusMicroseconds{};
 };
@@ -26,7 +31,7 @@ public:
     Bank::Guid FindParameter(const std::string& name) const;
     Bank::Guid FindId(const std::string& path) const;
     std::string GetPath(const Bank::Guid& id) const;
-    std::shared_ptr<EventInstance> CreateInstance(const Bank::Guid& event);
+    std::shared_ptr<EventInstance> CreateInstance(const Bank::Guid& event, EventCreationProfile* profile = nullptr);
     void SetBusVolume(const Bank::Guid& bus, float volume);
     void SetParameter(const Bank::Guid& parameter, float value, bool immediate = false);
     void SetProgrammerSoundFactory(ProgrammerSoundFactory factory);

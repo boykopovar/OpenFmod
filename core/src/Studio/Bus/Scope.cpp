@@ -1,7 +1,9 @@
 #include "OpenFmod/Studio/Bus/Graph.hpp"
+#include "OpenFmod/Studio/Runtime/System.hpp"
 #include <algorithm>
+#include <chrono>
 namespace OpenFmod::Studio {
-std::uint64_t BusGraph::CreateScope(const Event& event, std::uint64_t parentScope, std::optional<Bank::Guid> input) {
+std::uint64_t BusGraph::CreateScope(const Event& event, std::uint64_t parentScope, std::optional<Bank::Guid> input, EventCreationProfile* profile) {
     if (!nextScope) throw FormatError("Bus scope identifier overflow");
     if (parentScope && !scopes.count(parentScope)) throw FormatError("Unknown parent bus scope");
     Refresh();
@@ -10,9 +12,16 @@ std::uint64_t BusGraph::CreateScope(const Event& event, std::uint64_t parentScop
     scope.Local.insert(event.Groups.begin(), event.Groups.end());
     scopes.emplace(id, std::move(scope));
     try {
+        using Clock = std::chrono::steady_clock;
+        const auto started = profile ? Clock::now() : Clock::time_point{};
         resolve(event.MasterBus, id);
         for (const auto& group : event.Groups) resolve(group, id);
+        const auto resolved = profile ? Clock::now() : Clock::time_point{};
         connect();
+        if (profile) {
+            profile->ResolveBusesMicroseconds = std::chrono::duration_cast<std::chrono::microseconds>(resolved - started).count();
+            profile->ConnectBusesMicroseconds = std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - resolved).count();
+        }
     } catch (...) {
         RemoveScope(id);
         throw;
