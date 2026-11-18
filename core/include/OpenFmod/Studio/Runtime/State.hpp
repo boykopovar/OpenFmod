@@ -27,7 +27,7 @@ public:
     std::shared_ptr<const PropertyModel<Event>> Model;
     std::shared_ptr<EventRouting> Routing;
     ParameterScope Parameters;
-    AutomationBindings Bindings;
+    std::shared_ptr<const AutomationBindings> Bindings;
     PlaylistState Playlists;
     std::shared_ptr<const TimelineResource> Timeline;
     std::unique_ptr<TimelineTransport> Transport;

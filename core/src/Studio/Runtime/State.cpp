@@ -7,7 +7,7 @@ EventRouting::EventRouting(BusGraph& graph, const Event& event, std::shared_ptr<
 EventRouting::~EventRouting() { Graph.RemoveScope(Scope); }
 EventState::EventState(std::shared_ptr<RuntimeContext> context, const Bank::Guid& event, std::shared_ptr<EventRouting> parent, std::optional<Bank::Guid> input)
     : Context(std::move(context)), Model(Context->Resources.Retain<PropertyModel<Event>>(event)),
-      Parameters(Context->Resources, Model->Definition, Context->Globals), Bindings(Context->Resources, Model->Definition),
+      Parameters(Context->Resources, Model->Definition, Context->Globals), Bindings(Context->GetAutomationBindings(Model->Definition)),
       Playlists(Context->Resources, Context->Playlists) {
     BankId = Context->Resources.GetOwner<PropertyModel<Event>>(event)->Id;
     const auto& definition = Model->Definition;
@@ -18,7 +18,7 @@ EventState::EventState(std::shared_ptr<RuntimeContext> context, const Bank::Guid
         duration = Context->GetTimelineDuration(definition.Timeline, *Timeline);
     }
     Oneshot = Context->IsOneshot(event);
-    Factory = std::make_unique<InstrumentFactory>(Context->Resources, Context->Sources, Bindings, Playlists,
+    Factory = std::make_unique<InstrumentFactory>(Context->Resources, Context->Sources, *Bindings, Playlists,
         [this] { return Context->Random(); }, Context->SampleRate,
         [this](const auto& bus) -> Audio::Mixer& {
             if (!Routing) throw FormatError("Audio instrument belongs to an event without a master bus");
@@ -54,7 +54,7 @@ void EventState::Start(const SoundStart& position) {
         Transport->Seek(Position);
         Schedule = std::make_unique<TimelineSchedule>(*Timeline);
     }
-    Instruments = std::make_unique<EventInstruments>(Context->Resources, Bindings, *Factory, [this] { return Context->Random(); },
+    Instruments = std::make_unique<EventInstruments>(Context->Resources, *Bindings, *Factory, [this] { return Context->Random(); },
         [this](auto tick, auto mode, auto interval) {
             if (!mode) return tick;
             if (!Timeline) throw FormatError("Instrument quantization requires an event timeline");
@@ -64,7 +64,7 @@ void EventState::Start(const SoundStart& position) {
             return tick + TempoGrid(Timeline->Definition.Tempo).Quantize(target, static_cast<QuantizationMode>(mode), interval) - target;
         }, [this](const auto& trigger, const auto& instrument) { return instrumentFrame(trigger, instrument); });
     if (Model->Definition.Snapshot != Bank::Guid{}) {
-        Snapshot = std::make_unique<SnapshotInstance>(Context->Resources, Model->Definition.Snapshot, Bindings, [this] { return Context->Random(); });
+        Snapshot = std::make_unique<SnapshotInstance>(Context->Resources, Model->Definition.Snapshot, *Bindings, [this] { return Context->Random(); });
         Snapshot->SetIntensity(Intensity);
     }
     initializeMix();

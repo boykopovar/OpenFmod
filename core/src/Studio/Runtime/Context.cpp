@@ -13,8 +13,14 @@ void RuntimeContext::refreshInspectionCache() {
     const auto revision = Resources.GetRevision();
     if (inspectionRevision == revision) return;
     oneshotEvents.clear();
+    automationBindings.clear();
     timelineDurations.clear();
     inspectionRevision = revision;
+}
+std::shared_ptr<const AutomationBindings> RuntimeContext::GetAutomationBindings(const Event& event) {
+    refreshInspectionCache();
+    if (const auto found = automationBindings.find(event.Id); found != automationBindings.end()) return found->second;
+    return automationBindings.emplace(event.Id, std::make_shared<const AutomationBindings>(Resources, event)).first->second;
 }
 bool RuntimeContext::IsOneshot(const Bank::Guid& event) {
     refreshInspectionCache();

@@ -10,7 +10,7 @@ void EventState::initializeMix() {
         const auto& bus = Context->Resources.Require<Bus>(id);
         if (bus.Properties.empty()) continue;
         std::map<std::uint32_t, float> base{{0, bus.Levels.VolumeDecibels}, {1, bus.Levels.PitchSemitones}};
-        mix.emplace(id, std::make_unique<PropertySet>(Context->Resources, std::move(base), bus.Properties, Bindings, [this] { return Context->Random(); }));
+        mix.emplace(id, std::make_unique<PropertySet>(Context->Resources, std::move(base), bus.Properties, *Bindings, [this] { return Context->Random(); }));
     }
 }
 void EventState::updateMix(const AutomationInput& input, double milliseconds) {
