@@ -1,5 +1,7 @@
 #include "OpenFmod/Studio/Bus/Graph.hpp"
 #include "OpenFmod/Studio/Levels.hpp"
+#include "OpenFmod/Studio/Runtime/System.hpp"
+#include <chrono>
 #include <cmath>
 namespace OpenFmod::Studio {
 BusGraph::BusGraph(const Library& library, std::uint32_t sampleRate, Audio::Mixer::Access access)
@@ -34,7 +36,7 @@ MixControls BusGraph::baseLevels(const Bus& bus, const std::optional<MixControls
     for (const auto& control : bus.Levels.VolumeControls) apply(apply, control, nullptr);
     return levels;
 }
-std::uint64_t BusGraph::resolve(const Bank::Guid& bus, std::uint64_t scope) {
+std::uint64_t BusGraph::resolve(const Bank::Guid& bus, std::uint64_t scope, EventCreationProfile* profile) {
     const auto identity = key(bus, scope);
     if (const auto found = nodes.find(identity); found != nodes.end()) return found->second.AudioId;
     if (!resolving.insert(identity).second) throw FormatError("Cyclic bus routing");
@@ -47,16 +49,27 @@ std::uint64_t BusGraph::resolve(const Bank::Guid& bus, std::uint64_t scope) {
             parent = owner.Input;
             parentScope = owner.Parent;
         }
-        const auto parentId = parent == Bank::Guid{} ? 0 : resolve(parent, parentScope);
+        const auto parentId = parent == Bank::Guid{} ? 0 : resolve(parent, parentScope, profile);
         Node node;
         node.Model = model;
         node.ParentAudioId = parentId;
+        using Clock = std::chrono::steady_clock;
+        const auto now = [&] { return profile ? Clock::now() : Clock::time_point{}; };
+        const auto started = now();
         node.AudioId = graph.AddBus(parentId, static_cast<Audio::SpeakerMode>(model->ChannelLayout));
         const auto audioId = node.AudioId;
+        const auto allocated = now();
         try {
             attach(node, model->PreEffects, Audio::ProcessingStage::BeforeFader);
             attach(node, model->PostEffects, Audio::ProcessingStage::AfterFader);
+            const auto attached = now();
             applySnapshots(node);
+            if (profile) {
+                const auto micros = [](auto duration) { return std::chrono::duration_cast<std::chrono::microseconds>(duration).count(); };
+                profile->AllocateBusesMicroseconds += micros(allocated - started);
+                profile->AttachEffectsMicroseconds += micros(attached - allocated);
+                profile->ApplyLevelsMicroseconds += micros(now() - attached);
+            }
             const bool needsConnections = !node.Sidechains.empty() || std::any_of(node.EffectModels.begin(), node.EffectModels.end(), [&](const auto& entry) {
                 if (controls.count(entry.first)) return true;
                 return std::any_of(entry.second->Properties.begin(), entry.second->Properties.end(), [&](const auto& property) {

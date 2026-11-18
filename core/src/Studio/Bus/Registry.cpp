@@ -25,6 +25,7 @@ void BusGraph::Refresh() {
         for (const auto& effect : control->Effects) nextControls[effect].push_back(id);
         for (const auto& follower : control->Followers) nextControls[follower].push_back(id);
     }
+    effectTemplates.clear();
     providers.swap(nextProviders);
     controls.swap(nextControls);
     registryRevision = library.GetRevision();

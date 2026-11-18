@@ -11,6 +11,9 @@ struct EventCreationProfile {
     std::uint64_t RoutingMicroseconds{};
     std::uint64_t ResolveBusesMicroseconds{};
     std::uint64_t ConnectBusesMicroseconds{};
+    std::uint64_t AllocateBusesMicroseconds{};
+    std::uint64_t AttachEffectsMicroseconds{};
+    std::uint64_t ApplyLevelsMicroseconds{};
 };
 struct RenderProfile {
     std::uint64_t BusMicroseconds{};

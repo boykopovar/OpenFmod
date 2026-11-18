@@ -14,8 +14,8 @@ std::uint64_t BusGraph::CreateScope(const Event& event, std::uint64_t parentScop
     try {
         using Clock = std::chrono::steady_clock;
         const auto started = profile ? Clock::now() : Clock::time_point{};
-        resolve(event.MasterBus, id);
-        for (const auto& group : event.Groups) resolve(group, id);
+        resolve(event.MasterBus, id, profile);
+        for (const auto& group : event.Groups) resolve(group, id, profile);
         const auto resolved = profile ? Clock::now() : Clock::time_point{};
         connect();
         if (profile) {

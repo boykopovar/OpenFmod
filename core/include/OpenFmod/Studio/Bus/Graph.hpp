@@ -47,7 +47,7 @@ private:
         std::map<Bank::Guid, std::shared_ptr<const Sidechain>> Sidechains;
     };
     Key key(const Bank::Guid& bus, std::uint64_t scope) const;
-    std::uint64_t resolve(const Bank::Guid& bus, std::uint64_t scope);
+    std::uint64_t resolve(const Bank::Guid& bus, std::uint64_t scope, EventCreationProfile* profile = nullptr);
     void attach(Node& node, const std::vector<BusEffect>& effects, Audio::ProcessingStage stage);
     void connect();
     void prune();
@@ -65,6 +65,7 @@ private:
     SnapshotMix snapshots;
     std::map<std::uint64_t, Scope> scopes;
     std::map<Key, Node> nodes;
+    std::map<Bank::Guid, EffectProcessor> effectTemplates;
     std::map<Bank::Guid, std::vector<Bank::Guid>> providers;
     std::map<Bank::Guid, std::vector<Bank::Guid>> controls;
     std::set<Key> resolving;
