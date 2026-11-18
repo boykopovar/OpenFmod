@@ -79,8 +79,15 @@ std::vector<Graph::Bus*> Graph::resolveOrder(const std::set<std::pair<std::uint6
     return result;
 }
 void Graph::AddDependency(std::uint64_t source, std::uint64_t consumer) {
-    requireBus(source);
-    requireBus(consumer);
+    const auto* sourceBus = &requireBus(source);
+    const auto* consumerBus = &requireBus(consumer);
+    const auto first = std::find_if(order.begin(), order.end(), [&](const auto* node) {
+        return node == sourceBus || node == consumerBus;
+    });
+    if (source != consumer && first != order.end() && *first == sourceBus) {
+        if (!dependencies.emplace(source, consumer).second) throw FormatError("Duplicate audio dependency");
+        return;
+    }
     auto updated = dependencies;
     if (!updated.emplace(source, consumer).second) throw FormatError("Duplicate audio dependency");
     auto updatedOrder = resolveOrder(updated);
