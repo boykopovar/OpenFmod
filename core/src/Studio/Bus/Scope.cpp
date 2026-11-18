@@ -84,7 +84,7 @@ void BusGraph::removeNodes(const NodeRemoval& removed) {
     }
     for (const auto& [id, identity] : removed) {
         auto& node = nodes.at(identity);
-        connectionsDirty = connectionsDirty || !node.Effects.empty() || !node.Sidechains.empty();
+        if (!identity.first && (!node.Effects.empty() || !node.Sidechains.empty())) connectionsDirty = true;
         if (!library.Contains<Bus>(node.Model->Id)) registryRevision.reset();
         for (const auto& [sidechain, model] : node.Sidechains) {
             if (!library.Contains<Sidechain>(sidechain)) registryRevision.reset();
