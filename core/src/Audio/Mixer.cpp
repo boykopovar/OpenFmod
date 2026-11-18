@@ -84,10 +84,10 @@ std::optional<std::uint64_t> Mixer::PruneAndGetNextEnd() {
 void Mixer::Render(float* stereo, std::size_t frames) {
     render(stereo, frames);
 }
-bool Mixer::render(float* stereo, std::size_t frames) {
+bool Mixer::render(float* stereo, std::size_t frames, bool clearSilence) {
     if (frames > std::numeric_limits<std::size_t>::max() / channels || (frames && !stereo)) throw FormatError("Invalid mixer output buffer");
     const auto lock = lockAccess();
-    if (frames) std::fill_n(stereo, frames * channels, 0.0f);
+    if (frames && (clearSilence || !voices.empty())) std::fill_n(stereo, frames * channels, 0.0f);
     if (voices.empty()) return false;
     for (auto iterator = voices.begin(); iterator != voices.end();) {
         if (!iterator->second.Mix(stereo, frames, gain, pitch).Playing) iterator = voices.erase(iterator);

@@ -21,7 +21,7 @@ public:
     void Render(float* stereo, std::size_t frames);
 private:
     friend class Graph;
-    bool render(float* output, std::size_t frames);
+    bool render(float* output, std::size_t frames, bool clearSilence = true);
     Voice& requireVoice(std::uint64_t voice);
     std::unique_lock<std::mutex> lockAccess() const;
     mutable std::optional<std::mutex> mutex;

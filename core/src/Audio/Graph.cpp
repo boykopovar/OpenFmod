@@ -192,11 +192,15 @@ void Graph::Render(float* stereo, std::size_t frames) {
     for (auto& entry : buses) {
         auto& node = *entry.second;
         node.buffer.resize(frames * SpeakerChannels(node.layout));
-        node.hasSignal = node.mixer.render(node.buffer.data(), frames);
+        node.hasSignal = node.mixer.render(node.buffer.data(), frames, false);
     }
     for (auto* bus : order) {
         auto& node = *bus;
         if (!node.hasSignal && node.before.empty() && node.after.empty()) continue;
+        if (!node.hasSignal) {
+            std::fill(node.buffer.begin(), node.buffer.end(), 0.0f);
+            node.hasSignal = true;
+        }
         auto layout = node.layout;
         auto process = [&](const auto& chain) {
             for (const auto& processor : chain) {
@@ -221,7 +225,10 @@ void Graph::Render(float* stereo, std::size_t frames) {
         }
         if (node.parentBus) {
             auto& parent = *node.parentBus;
-            parent.hasSignal = true;
+            if (!parent.hasSignal) {
+                std::fill(parent.buffer.begin(), parent.buffer.end(), 0.0f);
+                parent.hasSignal = true;
+            }
             if (!node.routing || node.routedLayout != layout) {
                 node.routing.emplace(layout, parent.layout);
                 node.routedLayout = layout;
@@ -237,8 +244,9 @@ void Graph::Render(float* stereo, std::size_t frames) {
             node.buffer.swap(node.scratch);
         }
     }
-    const auto& output = requireBus(0).buffer;
-    std::copy(output.begin(), output.end(), stereo);
+    const auto& output = requireBus(0);
+    if (output.hasSignal) std::copy(output.buffer.begin(), output.buffer.end(), stereo);
+    else std::fill_n(stereo, frames * 2, 0.0f);
 }
 std::optional<std::uint64_t> Graph::PruneAndGetNextEnd() {
     std::optional<std::uint64_t> result;
