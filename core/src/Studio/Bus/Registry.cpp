@@ -25,8 +25,15 @@ void BusGraph::Refresh() {
         for (const auto& effect : control->Effects) nextControls[effect].push_back(id);
         for (const auto& follower : control->Followers) nextControls[follower].push_back(id);
     }
-    effectTemplates.clear();
-    idleEffectCount = 0;
+    for (auto cached = effectTemplates.begin(); cached != effectTemplates.end();) {
+        const auto& id = cached->first;
+        if (library.Contains<Effect>(id) && cached->second.Model == library.Retain<Effect>(id)) {
+            ++cached;
+        } else {
+            idleEffectCount -= cached->second.Count;
+            cached = effectTemplates.erase(cached);
+        }
+    }
     providers.swap(nextProviders);
     controls.swap(nextControls);
     registryRevision = library.GetRevision();
