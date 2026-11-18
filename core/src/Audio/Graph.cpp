@@ -118,6 +118,19 @@ void Graph::RemoveDependency(std::uint64_t source, std::uint64_t consumer) {
     dependencies = std::move(updated);
     order = std::move(updatedOrder);
 }
+void Graph::RemoveDependencies(const std::set<std::pair<std::uint64_t, std::uint64_t>>& edges) {
+    if (edges.empty()) return;
+    if (edges.size() == 1) {
+        RemoveDependency(edges.begin()->first, edges.begin()->second);
+        return;
+    }
+    auto updated = dependencies;
+    for (const auto& edge : edges)
+        if (!updated.erase(edge)) throw FormatError("Unknown audio dependency");
+    auto updatedOrder = resolveOrder(updated);
+    dependencies = std::move(updated);
+    order = std::move(updatedOrder);
+}
 Mixer& Graph::GetMixer(std::uint64_t bus) { return requireBus(bus).mixer; }
 void Graph::SetGain(std::uint64_t bus, float gain) {
     if (!std::isfinite(gain) || gain < 0) throw FormatError("Invalid audio bus gain");

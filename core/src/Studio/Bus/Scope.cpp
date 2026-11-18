@@ -76,12 +76,11 @@ void BusGraph::prune() {
 }
 void BusGraph::removeNodes(const NodeRemoval& removed) {
     if (removed.empty()) return;
-    for (auto edge = connections.begin(); edge != connections.end();) {
-        if (removed.count(edge->first) || removed.count(edge->second)) {
-            graph.RemoveDependency(edge->first, edge->second);
-            edge = connections.erase(edge);
-        } else ++edge;
-    }
+    std::set<std::pair<std::uint64_t, std::uint64_t>> expired;
+    for (const auto& edge : connections)
+        if (removed.count(edge.first) || removed.count(edge.second)) expired.insert(edge);
+    graph.RemoveDependencies(expired);
+    for (const auto& edge : expired) connections.erase(edge);
     for (const auto& [id, identity] : removed) {
         auto& node = nodes.at(identity);
         if (!identity.first && (!node.Effects.empty() || !node.Sidechains.empty())) connectionsDirty = true;

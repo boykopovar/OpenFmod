@@ -16,6 +16,7 @@ public:
     void AddDependency(std::uint64_t source, std::uint64_t consumer);
     void AddDependencies(const std::set<std::pair<std::uint64_t, std::uint64_t>>& edges);
     void RemoveDependency(std::uint64_t source, std::uint64_t consumer);
+    void RemoveDependencies(const std::set<std::pair<std::uint64_t, std::uint64_t>>& edges);
     Mixer& GetMixer(std::uint64_t bus);
     void SetGain(std::uint64_t bus, float gain);
     void SetPitch(std::uint64_t bus, float pitch);
