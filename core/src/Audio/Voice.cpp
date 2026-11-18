@@ -112,6 +112,7 @@ VoiceProgress Voice::Mix(float* stereo, std::size_t frames, float masterGain, fl
     if (!std::isfinite(masterGain) || masterGain < 0) throw FormatError("Invalid master gain");
     if (!std::isfinite(settings.Gain * masterGain)) throw FormatError("Voice gain overflow");
     const auto step = rateStep(masterPitch);
+    if (!frames) return {0, settings.DelayFrames != 0 || settings.Repeats != 0 || position < endFrame};
     std::size_t output = static_cast<std::size_t>(std::min<std::uint64_t>(settings.DelayFrames, frames));
     settings.DelayFrames -= output;
     if (step == 1 && !settings.Repeats && !gainRemaining && fadePosition >= settings.FadeInFrames && std::trunc(position) == position) {
