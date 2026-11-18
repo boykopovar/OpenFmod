@@ -31,6 +31,9 @@ public:
     void Finish();
     std::optional<std::uint64_t> FramesUntilEnd(float masterPitch = 1) const;
 private:
+    friend class Mixer;
+    bool measureActive(float masterGain, float masterPitch, std::optional<std::uint64_t>& remaining) const;
+    std::optional<std::uint64_t> framesUntilEnd(double step) const;
     struct CachedFrame {
         std::uint64_t Position{};
         std::array<float, 8> Value{};

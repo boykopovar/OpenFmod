@@ -69,7 +69,17 @@ void Voice::Finish() {
     endFrame = settings.LoopEnd;
 }
 std::optional<std::uint64_t> Voice::FramesUntilEnd(float masterPitch) const {
+    return framesUntilEnd(rateStep(masterPitch));
+}
+bool Voice::measureActive(float masterGain, float masterPitch, std::optional<std::uint64_t>& remaining) const {
+    if (!std::isfinite(masterGain) || masterGain < 0) throw FormatError("Invalid master gain");
+    if (!std::isfinite(settings.Gain * masterGain)) throw FormatError("Voice gain overflow");
     const auto step = rateStep(masterPitch);
+    if (!settings.DelayFrames && !settings.Repeats && position >= endFrame) return false;
+    remaining = framesUntilEnd(step);
+    return true;
+}
+std::optional<std::uint64_t> Voice::framesUntilEnd(double step) const {
     if (settings.Repeats < 0) return std::nullopt;
     const auto remaining = std::max(0.0, static_cast<double>(endFrame) - position
         + static_cast<double>(settings.Repeats) * (settings.LoopEnd - settings.LoopBegin));

@@ -66,11 +66,11 @@ std::optional<std::uint64_t> Mixer::PruneAndGetNextEnd() {
     std::optional<std::uint64_t> result;
     for (auto current = voices.begin(); current != voices.end();) {
         auto& voice = current->second;
-        if (!voice.Mix(nullptr, 0, gain, pitch).Playing) {
+        std::optional<std::uint64_t> end;
+        if (!voice.measureActive(gain, pitch, end)) {
             current = voices.erase(current);
             continue;
         }
-        const auto end = voice.FramesUntilEnd(pitch);
         if (end && (!result || *end < *result)) result = end;
         ++current;
     }
