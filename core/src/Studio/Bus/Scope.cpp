@@ -92,7 +92,7 @@ void BusGraph::removeNodes(const NodeRemoval& removed) {
         }
         graph.RemoveBus(id);
         for (auto& [effect, processor] : node.Effects) {
-            if (idleEffectCount == 64 || !processor.unique()) continue;
+            if (idleEffectCount == 64 || processor.use_count() != 1) continue;
             const auto cached = effectTemplates.find(effect);
             if (cached == effectTemplates.end() || cached->second.Count == cached->second.Idle.size() ||
                 node.EffectModels.at(effect) != cached->second.Model) continue;
