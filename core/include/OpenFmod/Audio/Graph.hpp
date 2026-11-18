@@ -14,6 +14,7 @@ public:
     std::uint64_t AddBus(std::uint64_t parent, SpeakerMode layout = SpeakerMode::Stereo);
     void RemoveBus(std::uint64_t bus);
     void AddDependency(std::uint64_t source, std::uint64_t consumer);
+    void AddDependencies(const std::set<std::pair<std::uint64_t, std::uint64_t>>& edges);
     void RemoveDependency(std::uint64_t source, std::uint64_t consumer);
     Mixer& GetMixer(std::uint64_t bus);
     void SetGain(std::uint64_t bus, float gain);

@@ -94,6 +94,22 @@ void Graph::AddDependency(std::uint64_t source, std::uint64_t consumer) {
     dependencies = std::move(updated);
     order = std::move(updatedOrder);
 }
+void Graph::AddDependencies(const std::set<std::pair<std::uint64_t, std::uint64_t>>& edges) {
+    if (edges.empty()) return;
+    if (edges.size() == 1) {
+        AddDependency(edges.begin()->first, edges.begin()->second);
+        return;
+    }
+    auto updated = dependencies;
+    for (const auto& edge : edges) {
+        requireBus(edge.first);
+        requireBus(edge.second);
+        if (!updated.insert(edge).second) throw FormatError("Duplicate audio dependency");
+    }
+    auto updatedOrder = resolveOrder(updated);
+    dependencies = std::move(updated);
+    order = std::move(updatedOrder);
+}
 void Graph::RemoveDependency(std::uint64_t source, std::uint64_t consumer) {
     auto updated = dependencies;
     if (!updated.erase({source, consumer})) throw FormatError("Unknown audio dependency");

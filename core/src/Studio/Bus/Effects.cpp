@@ -53,6 +53,7 @@ void BusGraph::connect() {
             }
         }
     } while (nodes.size() != previous);
+    std::set<std::pair<std::uint64_t, std::uint64_t>> added;
     for (const auto& [identity, node] : nodes) {
         for (const auto& [id, processor] : node.Effects) {
             const auto sources = controls.find(id);
@@ -64,14 +65,15 @@ void BusGraph::connect() {
                     taps.push_back(source.Taps.at(control));
                     const auto edge = std::make_pair(source.AudioId, node.AudioId);
                     if (edge.first != edge.second && !connections.count(edge)) {
-                        graph.AddDependency(edge.first, edge.second);
-                        connections.insert(edge);
+                        added.insert(edge);
                     }
                 }
             }
             processor->SetSidechains(std::move(taps));
         }
     }
+    graph.AddDependencies(added);
+    connections.merge(added);
     connectionsDirty = false;
 }
 }
