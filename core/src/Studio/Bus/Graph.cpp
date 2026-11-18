@@ -55,20 +55,29 @@ std::uint64_t BusGraph::resolve(const Bank::Guid& bus, std::uint64_t scope) {
         node.BaseGain = VolumeGain(levels.VolumeDecibels);
         node.BasePitch = PitchRatio(levels.PitchSemitones);
         node.AudioId = graph.AddBus(parentId, static_cast<Audio::SpeakerMode>(model->ChannelLayout));
+        const auto audioId = node.AudioId;
         try {
             graph.SetGain(node.AudioId, node.BaseGain);
             graph.SetPitch(node.AudioId, node.BasePitch);
             attach(node, model->PreEffects, Audio::ProcessingStage::BeforeFader);
             attach(node, model->PostEffects, Audio::ProcessingStage::AfterFader);
             applySnapshots(node);
-            nodes.emplace(identity, node);
-            connectionsDirty = connectionsDirty || !node.Effects.empty() || !node.Sidechains.empty();
+            const bool needsConnections = !node.Sidechains.empty() || std::any_of(node.EffectModels.begin(), node.EffectModels.end(), [&](const auto& entry) {
+                if (controls.count(entry.first)) return true;
+                return std::any_of(entry.second->Properties.begin(), entry.second->Properties.end(), [&](const auto& property) {
+                    return std::any_of(property.second.Modulators.begin(), property.second.Modulators.end(), [&](const auto& id) {
+                        return controls.count(id) != 0;
+                    });
+                });
+            });
+            nodes.emplace(identity, std::move(node));
+            connectionsDirty = connectionsDirty || needsConnections;
         } catch (...) {
-            graph.RemoveBus(node.AudioId);
+            graph.RemoveBus(audioId);
             throw;
         }
         resolving.erase(identity);
-        return node.AudioId;
+        return audioId;
     } catch (...) {
         resolving.erase(identity);
         throw;
