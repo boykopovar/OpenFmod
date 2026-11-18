@@ -26,7 +26,8 @@ void BusGraph::RemoveScope(std::uint64_t scope) {
         static_cast<void>(id);
     }
     NodeRemoval removed;
-    for (const auto& [identity, node] : nodes) if (identity.first == scope) removed.emplace(node.AudioId, identity);
+    for (auto node = nodes.lower_bound({scope, {}}); node != nodes.end() && node->first.first == scope; ++node)
+        removed.emplace(node->second.AudioId, node->first);
     removeNodes(removed);
     scopes.erase(scope);
     prune();
